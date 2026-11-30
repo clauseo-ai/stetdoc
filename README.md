@@ -92,8 +92,10 @@ read-only and what it leaves out.
 
 ## It knows where 11.1 is.
 
-Lawyers cite clauses by number. Word works those numbers out when it draws the page, so they appear nowhere in the
-file. stetdoc computes them, and a search hands your agent the clause, a stable paragraph ref and the exact text.
+Lawyers cite clauses by number. Word works those numbers out when it draws the page, so they appear nowhere in the file.
+stetdoc computes them, and a search hands your agent the clause, a stable paragraph ref and the exact text. When the
+agent cites a clause, `xref` writes a real Word cross-reference instead of a typed number, so Word keeps it right when
+the clauses are renumbered.
 
 ```
 $ stetdoc view msa.docx --find 'thirty' --find 'governing law'
@@ -126,7 +128,8 @@ next: Nothing was applied, so retry at once, with no dry run: to change every on
 
 stetdoc gives your agent the document as text, with a ref on every paragraph and a number on every clause. The zip and
 its XML stay with stetdoc. In Claude Code, the plugin adds a hook that stops Claude from unzipping a .docx, scripting it
-with python-docx or rewriting its XML. The only way into the file is the one stetdoc checks.
+with python-docx or rewriting its XML, in Bash or PowerShell, and inside wrappers such as `bash -c` and `cmd /c`. The
+only way into the file is the one stetdoc checks.
 
 In Claude Code 2.1.275 or later, one line installs the plugin. It carries the skill and the hook. The binary must still
 be on the PATH, because Claude Code runs the command rather than MCP.
@@ -213,10 +216,10 @@ stetdoc check contract.stet         # the redline pack will write, validated
 stetdoc pack contract.stet          # writes contract.edited.docx with real tracked changes
 ```
 
-Inserting paragraphs, formatting, and accepting or rejecting revisions go to `stetdoc edit` as a batch of
-[operations](docs/reference/operations.md). [How stetdoc works](docs/concepts.md) explains working copies, refs, base
-tokens and receipts. The [CLI reference](docs/reference/cli.md) lists every command and flag, such as `--clause`,
-`--range`, `--all` and `--manual`, with examples that run as tests.
+Inserting paragraphs and cross-references, formatting, and accepting or rejecting revisions go to `stetdoc edit` as a
+batch of [operations](docs/reference/operations.md). [How stetdoc works](docs/concepts.md) explains working copies,
+refs, base tokens and receipts. The [CLI reference](docs/reference/cli.md) lists every command and flag, such as
+`--clause`, `--range`, `--all` and `--manual`, with examples that run as tests.
 
 ## Build on stetdoc
 
@@ -235,9 +238,10 @@ Node and Bun use it through the npm package `@clauseo/stetdoc`, with TypeScript 
 definitions. Its `textEditor` is a backend for Claude's text editor tool, as the crate `stetdoc-editor` is in Rust.
 Errors carry a stable code, a message and a `next` hint, and the npm package throws them as `StetdocError`.
 
-[Build on stetdoc](docs/build-on-stetdoc.md) compares the crate, the npm package, the CLI and MCP for products. The npm
-package has its own guide, [`crates/stetdoc-napi/npm/README.md`](crates/stetdoc-napi/npm/README.md), and the
-[error reference](docs/reference/errors.md) lists every code.
+[Build on stetdoc](docs/build-on-stetdoc.md) compares the crate, the npm package, the CLI and MCP for products, and says
+how to put stetdoc behind an edit policy of your own. The npm package has its own guide,
+[`crates/stetdoc-napi/npm/README.md`](crates/stetdoc-napi/npm/README.md), and the [error
+reference](docs/reference/errors.md) lists every code.
 
 ## Repository
 

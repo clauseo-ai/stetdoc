@@ -88,6 +88,13 @@ pub(super) fn insert(
             &mut done.warnings,
             &mut quotes,
         );
+        // After a paragraph whose mark has no run properties, the text takes those of its last run, as Word types after
+        // Enter there (issue #33, decision 0028).
+        let end = if place == Place::After {
+            c.end_format(&at)?
+        } else {
+            None
+        };
         let effect = c.insert_block_in(
             &mut run,
             &at,
@@ -102,6 +109,11 @@ pub(super) fn insert(
             StetError::new(ErrorCode::Internal, "internal: an insertion made no block")
         })?;
         done.effects.push(effect);
+        if let Some(format) = end
+            && !paragraph.text.is_empty()
+        {
+            done.effects.push(c.apply_end_format(&made, format)?);
+        }
         // Each next paragraph goes after the one before it, as repeated Enters would put it.
         made_all.push(made.clone());
         at = made;

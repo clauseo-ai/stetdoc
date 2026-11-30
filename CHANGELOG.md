@@ -17,6 +17,14 @@ All notable changes to stetdoc are recorded here. The format follows
   paragraph, where a newline is a line break. See [decision 0027](docs/decisions/0027-paragraphs-in-a-new-rows-cells.md)
   (#35).
 
+### Changed
+
+- The text of a paragraph that `insert` puts after a paragraph whose mark has no run properties now takes the run
+  properties of that paragraph's last run of text, which is what Word types with after Enter there. It used to take the
+  empty mark's, so after a paragraph whose runs are all bold and whose mark is plain, the new text was plain. An anchor
+  whose mark has run properties gives the same result as before, and so does an insertion before a paragraph. See
+  [decision 0028](docs/decisions/0028-the-formatting-of-inserted-text.md) (#33).
+
 ### Fixed
 
 - Removing the last hyperlink that used a relationship removed the relationship even when its `TargetMode` was

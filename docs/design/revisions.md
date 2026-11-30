@@ -766,7 +766,14 @@ and the paragraph after one that a table, a content control or another block tha
 **Run formatting of a new paragraph.** The run's `rPr` is a copy, by the copy rule, of the **mark's** `rPr` of the
 paragraph the new `pPr` was copied from (the original in Y, the twin or R in X), and no `rPr` when the mark has
 none. Direct formatting of the neighbouring runs does not leak in: a bold lead-in does not make the next paragraph
-bold. `RP039` has the mark's `lang` on the new run, and `FA/005` has no `rPr` on either.
+bold. `RP039` has the mark's `lang` on the new run, and `FA/005` has no `rPr` on either. **One exception, for `insert`
+after a paragraph whose mark has no run properties** (its change-tracking children aside, issue #33,
+[decision 0028](../decisions/0028-the-formatting-of-inserted-text.md)): then the new text takes the `rPr` of the anchor's
+last run of text that is not deleted, which is what Word types with after Enter there. Documents that other tools write
+often leave the mark empty and format every run. `ops` reads it before the insertion (`Compiler::end_format`) and writes
+it on the new runs after (`Compiler::apply_end_format`, `revisions/end_format.rs`), and each next paragraph of the list
+reads it from the one before. An insertion before a paragraph, and one after a paragraph whose mark has properties, keep
+the mark's rule.
 
 #### 3.2.2 Deleting a paragraph
 
@@ -1925,7 +1932,7 @@ as built (the design had an `untracked.rs`; each primitive carries its untracked
 | `tree_ops.rs` | the small edits of a span tree that everything is built from | 200 |
 | `carve.rs` | splitting a run at a character, carving a range into whole runs (the original node stays the left part), the copy rule | 430 |
 | `gap.rs`, `keep.rs` | the gap rule (4.2): where new text goes, splitting a wrapper or a container; the elements a replacement's new text stays inside | 620 |
-| `insert_run.rs`, `wrap.rs` | building the run for new text and placing it; deleting what a carve covered, by whose text it is | 560 |
+| `insert_run.rs`, `wrap.rs`, `end_format.rs` | building the run for new text and placing it; deleting what a carve covered, by whose text it is; the run properties of text inserted after a paragraph whose mark is empty | 720 |
 | `text.rs`, `text_apply.rs`, `diff.rs`, `diff_brackets.rs` | `replace_text`: locate on one map, classify, delete, insert; the word-level difference and its cleaning (pure, shared with `compare`) | 940 |
 | `props.rs`, `props_edit.rs`, `lists.rs` | `set_props`: containers, snapshots, edit, the change element, fold and refuse; `new_list_instance` | 840 |
 | `markers.rs` | `place_markers`, `place_markers_beside`, `remove_markers`, `remove_markers_in_part` | 400 |

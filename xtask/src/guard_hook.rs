@@ -251,7 +251,11 @@ fn powershell(command: &str) -> Value {
 #[test]
 fn the_guard_reads_powershell() {
     for command in BLOCKED_POWERSHELL {
-        assert_eq!(run(&powershell(command), false, &[]).0, 2, "allowed {command:?}");
+        assert_eq!(
+            run(&powershell(command), false, &[]).0,
+            2,
+            "allowed {command:?}"
+        );
     }
     for command in ALLOWED_POWERSHELL {
         let (code, err) = run(&powershell(command), false, &[]);

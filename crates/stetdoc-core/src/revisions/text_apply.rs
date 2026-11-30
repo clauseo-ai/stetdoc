@@ -98,7 +98,9 @@ impl Compiler<'_, '_> {
                 .gap(Mode::Final, piece.start)
                 .ok_or_else(|| internal("an offset that was checked is outside the paragraph"))?;
             let format = self.format_source(p, gap.left, gap.right)?;
-            let boundary = match (gap.left, gap.right) {
+            // Past the fields with no width that stand at the gap, as past any element that ends there (issue #45).
+            let left = past_empty_fields(p, gap.between.clone()).or(gap.left);
+            let boundary = match (left, gap.right) {
                 (Some(l), Some(r)) if l == r => {
                     let item = *map
                         .items()
@@ -111,7 +113,7 @@ impl Compiler<'_, '_> {
                 (Some(l), _) => self.boundary_after_item(p, l)?,
                 (None, _) => self.boundary_at_start(p)?,
             };
-            (format, boundary, gap.left)
+            (format, boundary, left)
         };
         let (settled, ends) = self.settle_keeping(&p.part, boundary, SettleMode::Insert, &keep)?;
         boundary = settled;
@@ -297,4 +299,35 @@ impl Compiler<'_, '_> {
         }
         Ok(())
     }
+}
+
+/// The last item of `between`, the items at a gap, that ends a field with no width which begins there too: a new insertion
+/// goes after it, as it goes after a range end or a hyperlink that ends where it is inserted, and before what begins there,
+/// such as a field with a result. `None` when no such field is there, or when the gap is at the end of a field that began
+/// before it, whose end the boundary passes as it settles.
+fn past_empty_fields(p: &ParaView, between: Range<usize>) -> Option<usize> {
+    let mut depth = 0i64;
+    let mut last = None;
+    for i in between {
+        let Some(item) = p.map.items().get(i) else {
+            break;
+        };
+        if !item.vis.in_mode(Mode::Final) {
+            continue;
+        }
+        match item.kind {
+            ItemKind::FieldBegin => depth += 1,
+            ItemKind::FieldEnd => {
+                depth -= 1;
+                if depth < 0 {
+                    break;
+                }
+                if depth == 0 {
+                    last = Some(i);
+                }
+            }
+            _ => {}
+        }
+    }
+    last
 }

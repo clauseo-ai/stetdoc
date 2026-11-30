@@ -51,6 +51,12 @@ All notable changes to stetdoc are recorded here. The format follows
   paragraph. Such a field now goes with the deletion, as one with a result does: it is written as a complex field whose
   runs are all deleted, with its empty run between the separator and the end, so accepting removes it and rejecting
   gives back that complex field. An untracked deletion takes the empty run with the field (#46).
+- An insertion at the offset of a field with no width, such as an empty HYPERLINK field, went before that field, and
+  before a bookmark that ended inside it. So inserting new text at the start of a field's result and then deleting the
+  result, the route for replacing a field whose result is all a range holds, moved an empty field just before it, and its
+  bookmark, after the new text. The new text now goes after such a field, as after any element that ends where it is
+  inserted, and still before a field that starts there with a result. Replacing exactly a field's result stays
+  `readonly_region`, since the new text would be the field's result (#45).
 
 ## [0.9.4] - 2026-11-18
 

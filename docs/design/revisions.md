@@ -1237,7 +1237,11 @@ the place from that.
    (`bookmarkEnd`, `commentRangeEnd`, `permEnd`, `moveFromRangeEnd`, `moveToRangeEnd`) and after every excluded
    item that follows it, and before the first range-**start** marker or the right neighbour, whichever
    comes first. So new text never joins a bookmark or a comment range at its edge, and it lands after a deleted
-   word, which is where Word puts text typed over a selection.
+   word, which is where Word puts text typed over a selection. A field with no width that begins and ends at the gap
+   (no result, or an empty one) is an element that ends there, so the run goes after its `end`, and after the markers
+   in it, and still before a field that begins there with a result (`text_apply::past_empty_fields`, issue #45).
+   Inserting before a field's result and then deleting the result therefore leaves an empty field before it where it
+   was, as inserting after the result and deleting does.
 3. **Wrapper.** If the position is inside a revision wrapper, whether it is ours, another author's or a
    `moveTo`, the wrapper is split there: the children after the position move into a new wrapper that
    copies author and date and gets a new id, and our `w:ins` sits between the two. (Word does the same:

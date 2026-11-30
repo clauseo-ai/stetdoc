@@ -142,18 +142,28 @@ pub(super) fn row(
             done.effects.push(c.delete_block(&key)?);
         }
         RowAction::Insert => {
-            let mut cells = Vec::new();
-            for text in op.cells.as_deref().unwrap_or_default() {
-                cells.push(follow_quotes(
-                    c.tx(),
-                    cx,
-                    &key,
-                    ("", text, None),
-                    &mut done.warnings,
-                ));
+            // Each cell's paragraphs: a text is one paragraph, and a list is its paragraphs with their styles (issue #35).
+            let mut cells: Vec<Vec<NewParagraph>> = Vec::new();
+            for cell in op.cells.as_deref().unwrap_or_default() {
+                let mut paragraphs = Vec::new();
+                for p in cell.paragraphs() {
+                    let style = match &p.style {
+                        Some(typed) => Some(style_id(c.tx(), typed)?),
+                        None => None,
+                    };
+                    let text =
+                        follow_quotes(c.tx(), cx, &key, ("", &p.text, None), &mut done.warnings);
+                    paragraphs.push(NewParagraph {
+                        text,
+                        props: PropEdit::default(),
+                        style,
+                    });
+                }
+                cells.push(paragraphs);
             }
             let place = place_of(op.place.unwrap_or(ApiPlace::After));
-            done.effects.push(c.insert_row(&key, place, &cells)?);
+            done.effects
+                .push(c.insert_row_paragraphs(&key, place, &cells)?);
         }
     }
     Ok(done)

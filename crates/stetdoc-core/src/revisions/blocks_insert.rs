@@ -425,7 +425,7 @@ impl Compiler<'_, '_> {
     }
 
     /// The property edit of a new paragraph: the style that replaces its properties, then the edit.
-    fn new_paragraph_edit(
+    pub(super) fn new_paragraph_edit(
         &self,
         part: &Arc<str>,
         para: NodeId,

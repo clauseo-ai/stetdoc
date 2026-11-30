@@ -264,6 +264,8 @@ mod tests_edit_required;
 #[cfg(test)]
 mod tests_edit_review;
 #[cfg(test)]
+mod tests_edit_row_paragraphs;
+#[cfg(test)]
 mod tests_edit_simple_blank;
 #[cfg(test)]
 mod tests_edit_simple_fields;

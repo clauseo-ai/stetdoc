@@ -370,6 +370,53 @@ impl Compiler<'_, '_> {
         Ok(p)
     }
 
+    /// Appends a new paragraph to the cell `tc` of a new row: modelled on the anchor row's paragraph in that cell, with its
+    /// properties, an inserted mark when tracked, the text, and the style or properties of `spec` written directly, since the
+    /// paragraph is this transaction's.
+    pub(super) fn new_cell_paragraph(
+        &mut self,
+        part: &Arc<str>,
+        tc: NodeId,
+        model: Option<NodeId>,
+        spec: &super::types::NewParagraph,
+    ) -> Result<NodeId, StetError> {
+        let p = match model {
+            Some(m) => self.new_paragraph_element(part, m)?,
+            None => {
+                let uri = super::names::wns(self.tree_ro(part)?);
+                create_w(self.tx.part_mut(part)?, &uri, "p")?
+            }
+        };
+        {
+            let tree = self.tx.part_mut(part)?;
+            tree.edit().append_child(tc, p)?;
+            if let Some(ppr) = model.and_then(|m| find_chain(tree, m, &["pPr"]))
+                && let Some(copy) = copy_ppr(tree, ppr)?
+            {
+                super::tree_ops::insert(tree, p, None, copy)?;
+            }
+        }
+        if self.tracked() {
+            self.add_mark_revision(part, p, "ins")?;
+        }
+        if !spec.text.is_empty() {
+            let format = find_chain(self.tree_ro(part)?, p, &["pPr", "rPr"]);
+            let run = self.build_mark_run(part, &spec.text, format)?;
+            self.place_run(
+                part,
+                super::gap::Boundary {
+                    parent: p,
+                    before: None,
+                },
+                run,
+            )?;
+        }
+        if let Some(edit) = self.new_paragraph_edit(part, p, spec)? {
+            self.edit_container(part, p, &["pPr"], super::props::Direct::Created, &edit)?;
+        }
+        Ok(p)
+    }
+
     /// Adds our revision element (`ins` or `del`) to the paragraph's mark, making the `w:pPr` and its
     /// `w:rPr` if they are missing. The schema puts it first, `ins` before `del`.
     pub(super) fn add_mark_revision(

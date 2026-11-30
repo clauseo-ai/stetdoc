@@ -418,6 +418,9 @@ export type MoveEntry = {
   to: string;
 };
 
+/** What one cell of a new row holds (decision 0027). */
+export type NewCell = string | NewParagraph[];
+
 export type NewParagraph = string | {
   style?: string | null;
   text: string;
@@ -624,8 +627,11 @@ export type Op = {
 } | {
   /** Whether to insert a row or delete this one. */
   action: RowAction;
-  /** For an insert, the text of each cell. A newline in a cell is a line break. */
-  cells?: string[] | null;
+  /**
+   * For an insert, what each cell holds: a text, in which a newline is a line break, or a list of paragraphs in the
+   * shape `insert`'s `paragraphs` takes.
+   */
+  cells?: NewCell[] | null;
   op: "row";
   /** For an insert, whether the new row goes before or after `ref`. After by default. */
   place?: Place | null;

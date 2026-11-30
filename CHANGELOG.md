@@ -12,6 +12,10 @@ All notable changes to stetdoc are recorded here. The format follows
 - `set` takes an empty or missing `props` when `clear` names what to remove, for every target, so the run properties of a
   paragraph mark can be emptied: `{"op":"set","ref":"p2","target":"mark","clear":["b"]}`. A following `merge` then keeps
   the first paragraph's empty mark. See [decision 0026](docs/decisions/0026-a-set-that-only-clears.md) (#32).
+- A `row` insert's `cells` entry may be a list of paragraphs, in the shape `insert`'s `paragraphs` takes, so a cell of a
+  new row can hold several paragraphs, each with its own style, in one call. A bare string keeps its meaning: one
+  paragraph, where a newline is a line break. See [decision 0027](docs/decisions/0027-paragraphs-in-a-new-rows-cells.md)
+  (#35).
 
 ### Fixed
 

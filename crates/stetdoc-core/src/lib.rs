@@ -94,8 +94,8 @@ pub use api::lookup::{Hit, Lookup, Reference, Site};
 pub use api::occurrence::{Occurrence, Occurrences};
 pub use api::op::{
     CommentOp, DeleteCommentOp, DeleteNoteOp, DeleteOp, EditCommentOp, FormatOp, InsertOp, ListOp,
-    MergeOp, Op, ParagraphOp, PropSet, ReplaceOp, ReplyOp, ResolveOp, ReviewOp, RowAction, RowOp,
-    SetOp, SplitOp, StyleOp, XrefOp, XrefShow,
+    MergeOp, NewCell, Op, ParagraphOp, PropSet, ReplaceOp, ReplyOp, ResolveOp, ReviewOp, RowAction,
+    RowOp, SetOp, SplitOp, StyleOp, XrefOp, XrefShow,
 };
 pub use api::op_spec::{FieldKind, FieldSpec, OPS, OpSpec};
 pub use api::options::{CompareOptions, Markup, OffsetUnit, OpenOptions, Quotes};

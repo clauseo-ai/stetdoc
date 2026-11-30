@@ -260,6 +260,23 @@ fn field_ok(op: &str, field: &FieldSpec, value: &Value, limits: &Limits) -> Resu
                             bytes += s.len() as u64;
                         }
                     }
+                    // A cell of a new row given as its paragraphs (decision 0027).
+                    Value::Array(paragraphs) => {
+                        for p in paragraphs {
+                            let s = match p {
+                                Value::String(s) => Some(s),
+                                Value::Object(o) => match o.get("text") {
+                                    Some(Value::String(s)) => Some(s),
+                                    _ => None,
+                                },
+                                _ => None,
+                            };
+                            if let Some(s) = s {
+                                text(op, key, s, limits)?;
+                                bytes += s.len() as u64;
+                            }
+                        }
+                    }
                     _ => {}
                 }
             }

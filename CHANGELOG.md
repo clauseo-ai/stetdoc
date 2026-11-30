@@ -26,6 +26,10 @@ All notable changes to stetdoc are recorded here. The format follows
 - The operations reference now says that a receipt's refs hold only while it has a base, that the matches of `find` are
   counted from the left without overlap, that a view line drops trailing spaces while offsets count them, and which
   stories and containers have refs: text box paragraphs have none in 1.0 (#38).
+- A paragraph whose text an edit changed kept its `w14:textId`. It now takes a new one, as Word gives it, and keeps its
+  `w14:paraId`. The operations reference now says what a new `paraId` guarantees: it is unique across every story part
+  and the comment extension parts, it lies in 1 to 0x7FFFFFFF, it can equal an id deleted in an earlier version, and its
+  seed is the bytes of the whole package (#30).
 
 ## [0.9.5] - 2026-11-30
 

@@ -99,6 +99,14 @@ pub const CASES: &[Case] = &[
         rich: false,
     },
     Case {
+        op: "xref",
+        prelude: "",
+        ops: r#"{"op":"xref","ref":"p4","find":"thirty","to":"p5","show":"text"}"#,
+        inside: &["p4..p5"],
+        outside: &["p4"],
+        rich: false,
+    },
+    Case {
         op: "comment",
         prelude: "",
         ops: r#"{"op":"comment","ref":"p4","find":"thirty","text":"Too short."}"#,

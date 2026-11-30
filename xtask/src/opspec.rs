@@ -251,7 +251,7 @@ pub mod tests {
     #[test]
     fn the_real_table_reads_and_is_whole() {
         let ops = real();
-        assert_eq!(ops.len(), 19);
+        assert_eq!(ops.len(), 20);
         for op in &ops {
             assert!(
                 !op.name.is_empty() && !op.summary.is_empty() && !op.example.is_empty(),

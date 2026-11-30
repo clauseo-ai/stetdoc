@@ -2,7 +2,7 @@
 
 # Operations reference
 
-There are 19 operations. A batch names the base token it was written against and lists operations, which apply completely or not at all. Every operation is a JSON object with an `op` field, and an unknown field is refused. A range inside a paragraph is `find` (which must match once, or `occurrence` says which match) or `start` and `end` (offsets in the paragraph's Final text, in Unicode scalar values unless the edit asks for UTF-16 units), or nothing for the whole paragraph.
+There are 20 operations. A batch names the base token it was written against and lists operations, which apply completely or not at all. Every operation is a JSON object with an `op` field, and an unknown field is refused. A range inside a paragraph is `find` (which must match once, or `occurrence` says which match) or `start` and `end` (offsets in the paragraph's Final text, in Unicode scalar values unless the edit asks for UTF-16 units), or nothing for the whole paragraph.
 
 ## Block text
 
@@ -48,6 +48,7 @@ A stanza starts with `@name`. A field is `key: value` on one line, or `key: <<TA
 | [`list`](#list) | Changes the level of a list item, restarts its numbering at a number, or takes it out of the list. | yes | yes |
 | [`set`](#set) | Sets any schema property of a paragraph, run, paragraph mark, section, table, row or cell. | yes | yes |
 | [`row`](#row) | Inserts a table row, or deletes one. | yes | yes |
+| [`xref`](#xref) | Inserts a cross-reference to a paragraph: a REF field that Word keeps up to date, in place of some text or at an offset. | yes | yes |
 | [`comment`](#comment) | Adds a comment anchored to a range, or to the whole paragraph. | no | no |
 | [`reply`](#reply) | Replies to a comment thread. | no | no |
 | [`resolve`](#resolve) | Resolves a comment thread, or reopens it. | no | no |
@@ -267,6 +268,26 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes.
 
 ```json
 {"op":"row","ref":"r17","action":"delete"}
+```
+
+## `xref`
+
+Inserts a cross-reference to a paragraph: a REF field that Word keeps up to date, in place of some text or at an offset.
+
+Tracked as revisions: yes. Reversible by rejecting what it wrote: yes. Give exactly one of `find`, `at`.
+
+| Field | Kind | Required | Meaning |
+|---|---|---|---|
+| `ref` | ref | yes | The citing paragraph. |
+| `to` | ref | yes | The paragraph the cross-reference points at, in the body. A hidden `_Ref` bookmark around its content (around its label when the label is typed) names it: one that is already there is used, and otherwise one is added with a new name. A bookmark is not a revision, in Word either, so it is added untracked in a tracked edit, and rejecting the edit leaves it; it holds no text and nothing else names it. Adding it changes the target, so a scope must hold the target unless the bookmark is already there. |
+| `find` | text | no | The text the cross-reference replaces, such as a typed `4.2`. It must match once, or `occurrence` says which match. Tracked, the text is deleted and the field inserted, both as revisions; with manual markup the text is struck through and the field underlined after it. Not with `at`. |
+| `occurrence` | number | no | Which match of `find` to use, counted from 1. |
+| `at` | number | no | The offset in the Final text where the cross-reference goes, replacing nothing. Not with `find`. |
+| `show` | choice | no | What the field shows, as Word's Cross-reference dialog names it. `number` (the default) is the clause number in relative context (`\r`): the levels the citing paragraph shares with the target are left out, so 4.2(a) cited from inside 4.2 reads (a). `number-full-context` is the number with every level above it (`\w`), and `number-no-context` the number of the target's own level (`\n`). A number drops its trailing period, as Word's does. `text` is the target's text. The stored result is computed from the clause numbers, so it reads right before Word updates fields. A number needs a clause number: a paragraph Word numbers, or one whose label is typed, for which the field shows the typed label (`number-full-context` only when the label is the whole full label). One of `number`, `number-full-context`, `number-no-context`, `text`. |
+| `link` | bool | no | Whether the field is a hyperlink to the target (`\h`), as Word inserts it by default. True by default. |
+
+```json
+{"op":"xref","ref":"p42","find":"4.2","to":"p17"}
 ```
 
 ## `comment`

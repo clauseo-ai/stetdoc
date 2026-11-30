@@ -27,7 +27,7 @@ fn code(text: &str) -> ErrorCode {
 #[test]
 fn every_entry_of_the_table_reads_as_its_operation() {
     // H1, the first half: the example of each entry is an operation of that name, whose keys the entry lists.
-    assert_eq!(OPS.len(), 19);
+    assert_eq!(OPS.len(), 20);
     for spec in OPS {
         let op: Op =
             serde_json::from_str(spec.example).unwrap_or_else(|e| panic!("{}: {e}", spec.name));

@@ -38,7 +38,7 @@ fn every_operation_has_a_generator() {
     for name in NAMES {
         assert!(ops.iter().any(|o| o == name), "{name} is not an operation");
     }
-    assert_eq!(NAMES.len(), 19);
+    assert_eq!(NAMES.len(), 20);
 }
 
 #[test]

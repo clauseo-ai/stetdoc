@@ -80,6 +80,37 @@ impl StoryNumbers {
         matches!(item.kind, ItemKind::Counted { .. }).then_some(item.full.as_str())
     }
 
+    /// The clause number in relative context, as Word's `REF \r` shows it: the full-context form without the labels of the
+    /// levels that the paragraph `from` shares with this one. `from` is the list item that stands for the citing place (the
+    /// citing paragraph, or the item of the same list before it); one of another list, or `None`, shares nothing, and the
+    /// full-context form is the answer. Two items share a level while their counters agree from the first level down. The
+    /// paragraph's own label always shows, so citing an item from inside it gives its own label. `None` when the paragraph
+    /// has no clause number.
+    pub fn relative(&self, paragraph: NodeId, from: Option<NodeId>) -> Option<String> {
+        let item = self.item(paragraph)?;
+        if !matches!(item.kind, ItemKind::Counted { .. }) {
+            return None;
+        }
+        let shared = from
+            .and_then(|n| self.item(n))
+            .filter(|c| c.list == item.list)
+            .map_or(0, |c| {
+                item.values
+                    .iter()
+                    .zip(&c.values)
+                    .take_while(|(a, b)| a == b)
+                    .count()
+            });
+        let first = u8::try_from(shared).unwrap_or(u8::MAX).min(item.level);
+        Some(
+            item.context
+                .iter()
+                .filter(|(level, _)| *level >= first)
+                .map(|(_, s)| s.as_str())
+                .collect(),
+        )
+    }
+
     /// The paragraphs whose number is exactly `text` (trailing periods ignored), in document order:
     /// those whose full-context form matches, or, if none does, those whose label matches.
     pub fn find(&self, text: &str) -> impl Iterator<Item = NodeId> + '_ {
@@ -259,11 +290,13 @@ impl<'a> Run<'a> {
             _ => ItemKind::Counted { text: text.clone() },
         };
         let counted = matches!(kind, ItemKind::Counted { .. });
-        let full = if counted {
+        let context = if counted {
             self.full_context(table, ilvl, &st, &text)
         } else {
-            String::new()
+            Vec::new()
         };
+        let full = context.iter().map(|(_, s)| s.as_str()).collect();
+        let values = st.value.iter().take(l + 1).copied().collect();
         self.lists.insert(lv.key, st);
         ListItem {
             level: ilvl,
@@ -275,6 +308,8 @@ impl<'a> Run<'a> {
             from_style,
             label_hidden: lv.level.run.on_off("vanish") == Some(true),
             full,
+            context,
+            values,
         }
     }
 
@@ -282,8 +317,15 @@ impl<'a> Run<'a> {
     /// ancestors, the label of the next shallower level, rendered from the counters as they are now, is
     /// put in front. (A level that never restarts, `lvlRestart` 0, keeps its old value under a new
     /// parent, and its label must show that value with the new parent's number.)
-    fn full_context(&mut self, table: &Table<'a>, ilvl: u8, st: &ListState, text: &str) -> String {
-        let mut parts = vec![strip_trailing_periods(text).to_string()];
+    /// The pieces come with the level of each, for `StoryNumbers::relative`.
+    fn full_context(
+        &mut self,
+        table: &Table<'a>,
+        ilvl: u8,
+        st: &ListState,
+        text: &str,
+    ) -> Vec<(u8, String)> {
+        let mut parts = vec![(ilvl, strip_trailing_periods(text).to_string())];
         let mut j = ilvl;
         while j > 0 {
             let carries = table
@@ -304,10 +346,10 @@ impl<'a> Run<'a> {
             }
             let label = self.label(table, above, j, &st.value);
             if !label.is_empty() {
-                parts.insert(0, strip_trailing_periods(&label).to_string());
+                parts.insert(0, (j, strip_trailing_periods(&label).to_string()));
             }
         }
-        parts.concat()
+        parts
     }
 
     /// The level's text with the counters filled in. Placeholders for deeper levels render nothing.

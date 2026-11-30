@@ -60,6 +60,8 @@ pub(super) struct Piece {
     pub(super) start: usize,
     pub(super) end: usize,
     pub(super) with: String,
+    /// The instruction of a complex field whose result is `with`, for `insert_field`: the new text is then the field.
+    pub(super) instr: Option<String>,
 }
 
 impl Compiler<'_, '_> {
@@ -169,6 +171,7 @@ impl Compiler<'_, '_> {
                 start: range.start + e.range.start,
                 end: range.start + e.range.end,
                 with: e.with,
+                instr: None,
             })
             .collect();
         for piece in &pieces {
@@ -237,13 +240,14 @@ impl Compiler<'_, '_> {
             start: range.start,
             end: range.end,
             with: String::new(),
+            instr: None,
         };
         self.preflight(p, &deletion).is_err()
             || !matches!(self.foreign_item(p, loc.items), Ok(None))
     }
 
     /// Every check that can refuse an edit, run before anything changes.
-    fn preflight(&self, p: &ParaView, piece: &Piece) -> Result<(), StetError> {
+    pub(super) fn preflight(&self, p: &ParaView, piece: &Piece) -> Result<(), StetError> {
         let map = &p.map;
         if piece.start < piece.end {
             let loc = map

@@ -1,4 +1,4 @@
-//! The payloads of each of the nineteen operations, for [`super::generate`]: valid ones, edge ones, and a few that must be
+//! The payloads of each of the twenty operations, for [`super::generate`]: valid ones, edge ones, and a few that must be
 //! refused, each marked with the codes it may be refused with.
 
 use super::generate::{Gen, MISSING, PAYLOAD, kept_note_marks, plain, q, text, word};
@@ -17,6 +17,7 @@ pub fn fill(g: &mut Gen<'_>, name: &str) {
         "list" => list(g),
         "set" => set(g),
         "row" => row(g),
+        "xref" => xref(g),
         "comment" => comment(g),
         "reply" | "edit-comment" => {
             comment_id(g);
@@ -415,6 +416,43 @@ fn row(g: &mut Gen<'_>) {
     };
     let texts: Vec<String> = (0..n).map(|_| q(&text(g.rng))).collect();
     g.field("cells", format!("[{}]", texts.join(",")));
+}
+
+fn xref(g: &mut Gen<'_>) {
+    let facts = g.facts;
+    let p = g.para_ref();
+    if g.rng.chance(3) {
+        g.field("to", q("p999999"));
+        g.refuse(MISSING);
+    } else if let Some(t) = g.rng.pick(&facts.paras) {
+        g.field("to", q(&t.r));
+    }
+    let len = p.as_ref().map_or(0, |p| p.text.len());
+    let found = p.as_ref().and_then(|p| word(g.rng, &p.text));
+    match found {
+        Some(w) if g.rng.chance(50) => {
+            g.field("find", q(&w));
+            if g.rng.chance(5) {
+                g.field("at", "0");
+                g.refuse(PAYLOAD);
+            }
+        }
+        _ => {
+            let at = g.rng.below(len + 1).to_string();
+            g.field("at", at);
+        }
+    }
+    if let Some(show) = g
+        .rng
+        .pick(&["number", "number-full-context", "number-no-context", "text"])
+        .copied()
+        && g.rng.chance(70)
+    {
+        g.field("show", q(show));
+    }
+    if g.rng.chance(20) {
+        g.field("link", "false");
+    }
 }
 
 fn comment(g: &mut Gen<'_>) {

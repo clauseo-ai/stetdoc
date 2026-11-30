@@ -113,6 +113,42 @@ pub(super) fn text(
     Ok(effects)
 }
 
+/// A complex field in place of the characters `range` of the paragraph's Final text: as the compiler's `insert_field` with
+/// revisions; with manual markup the old text stays, struck through, and the field goes right after it, its result underlined.
+pub(super) fn field(
+    c: &mut Compiler<'_, '_>,
+    cx: &Context<'_>,
+    key: &BlockKey,
+    range: Range<usize>,
+    (instr, result): (&str, &str),
+    marked: &mut Vec<Marked>,
+) -> Result<Vec<Effect>, StetError> {
+    if !cx.markup.is_manual() {
+        return Ok(vec![c.insert_field(key, range, instr, result)?]);
+    }
+    let para = target::paragraph(c.tx(), key, "the paragraph")?;
+    let old: String = para
+        .text
+        .chars()
+        .skip(range.start)
+        .take(range.len())
+        .collect();
+    let (deleted, inserted) = formats(c, cx.markup, key)?;
+    let end = range.end;
+    let mut effects = vec![c.insert_field(key, end..end, instr, result)?];
+    let added = end..end + result.chars().count();
+    effects.push(c.set_props(&run(key, added), &inserted)?);
+    if range.start < end {
+        effects.push(c.set_props(&run(key, range), &deleted)?);
+    }
+    marked.push(Marked {
+        block: key.clone(),
+        struck: old,
+        underlined: result.to_string(),
+    });
+    Ok(effects)
+}
+
 /// A whole block goes: as the compiler's `delete_block` with revisions; with manual markup a paragraph's text is struck through
 /// and the paragraph stays, and a table is refused.
 pub(super) fn delete_block(

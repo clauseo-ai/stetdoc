@@ -11,7 +11,8 @@
 //! so the elements line up with the refs of the view's top-level blocks (`Facts::top`) in order. A document where the counts
 //! differ (an element the view shows another way) is not checked by block, and the entry check of L2 still holds for it.
 //!
-//! What a batch touches: the blocks its operations name (`ref`, `to`, `second`, and every block from `ref` through `to`), the
+//! What a batch touches: the blocks its operations name (`ref`, `to`, `second`, an `xref`'s `to`, and every block from `ref`
+//! through `to`), the
 //! block after a merge's paragraph, the blocks after an insertion's paragraph whose mark is gone up to the one it joins on
 //! to, the paragraph with text before the body's last paragraph when a tracked `delete` removes
 //! it (its mark is the one that goes), and the table that holds a named paragraph or row. A merge's paragraph after is the next
@@ -231,7 +232,12 @@ fn touched(facts: &Facts, g: &Generated) -> Touched {
             continue;
         };
         let field = |k: &str| v.get(k).and_then(Value::as_str).and_then(top_of);
-        let (first, to, second) = (field("ref"), field("to"), field("second"));
+        // An `xref`'s `to` is its target, which gets a bookmark unless one is there already, and not the end of a range.
+        let xref = op.name == "xref";
+        let (first, to, second) = (field("ref"), field("to").filter(|_| !xref), field("second"));
+        if xref && let Some(target) = field("to") {
+            t.tops.insert(target);
+        }
         if let (Some(a), Some(b)) = (
             first.as_deref().and_then(index),
             to.as_deref().and_then(index),

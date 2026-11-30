@@ -77,7 +77,8 @@ and footers (`w:sectPr`). It is not a heading-delimited part of the text.
 **Clause number.** The list number Word displays for a paragraph ("4.2(a)"), computed
 from numbering definitions: the level's text with the counters filled in, without the
 suffix. Its **full-context** form adds the labels of the levels above it, as Word's
-cross-references do. It is read-only in projections.
+cross-references do, and its **relative-context** form leaves out the levels that the citing
+place shares with it, as `REF \r` does. It is read-only in projections.
 
 **List item.** A paragraph that Word numbers or bullets, with its level and its list.
 
@@ -94,7 +95,8 @@ near white that every colour channel is at or above `F8`) with nothing coloured 
 or text of 2 pt or less. Different from hidden text, which Word does not show.
 
 **Field.** A Word field (`REF`, `TOC`, `PAGE` and so on). Projections show its
-**cached result**, and its **field code** is read-only.
+**cached result**, and its **field code** is read-only. `xref` adds a whole `REF` field, and no
+edit changes the code of one that is there.
 
 **Content control.** A `w:sdt`.
 *Avoid:* SDT in user-facing text.
@@ -389,7 +391,9 @@ own. A clause is flagged as computed or typed, and as composed when the full lab
 by the index and not taken from Word.
 
 **Cross-reference.** A pointer from one block to another: a `REF` field, or a textual
-reference such as "clause 4.2" resolved through clause numbers. A textual one, a **mention**,
+reference such as "clause 4.2" resolved through clause numbers. `xref` writes the first kind: a
+`REF` field to a **`_Ref` bookmark**, a hidden bookmark around the target's content (or its typed
+label), as Word's Cross-reference dialog does. A textual one, a **mention**,
 comes out **resolved**, **ambiguous**, **relative** (read from the clauses around the citing
 paragraph), **outside** (a citation of a law) or **unresolved**, and the first answer is never
 given for the second or the third.

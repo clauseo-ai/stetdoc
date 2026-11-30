@@ -143,6 +143,10 @@ file is a manual markup, not Track Changes, so it cannot be accepted or rejected
 Use a batch (Way 2) to insert or delete paragraphs, accept or reject revisions, reply to or resolve comments, change
 formatting, or for text that is long or holds many quotes.
 
+To cite another clause, use the `xref` operation instead of typing its number: `ref` is the citing paragraph, `to` the
+clause, and `find` the typed number it replaces (or `at` an offset). Word keeps the reference up to date when the
+clauses are renumbered, and a typed number goes stale.
+
 ## Receipts and problems already in the document
 
 A receipt lists the problems your change added, if any. Problems that were already in the input are summed up in one line

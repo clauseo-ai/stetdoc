@@ -262,6 +262,8 @@ mod tests_edit_simple_unfold;
 #[cfg(test)]
 mod tests_edit_toc;
 #[cfg(test)]
+mod tests_edit_xref;
+#[cfg(test)]
 mod tests_inspect;
 #[cfg(test)]
 mod tests_inspect_marks;

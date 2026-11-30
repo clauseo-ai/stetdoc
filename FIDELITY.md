@@ -30,7 +30,7 @@ that the edit touched (law L1 and L2). Anything stetdoc does not model is preser
 | Comments and threads | exact | exact, read-only in `comments.md` | `comment`, `reply`, `resolve`, `edit-comment`, `delete-comment`, never tracked | the original's comments are omitted; the revised document keeps its own |
 | Existing tracked changes | exact | exact, moves shown as moves | another author's change is read-only; `accept`, `reject` | accepted first, with a warning |
 | Moves | exact | shown as moves | written as a deletion plus an insertion (normalized) | written as a deletion plus an insertion, and listed as moves in the receipt |
-| Fields | exact | cached results, read-only | the result is read-only; codes omitted | codes omitted |
+| Fields | exact | cached results, read-only | the result is read-only; `xref` inserts a `REF` field to a paragraph; codes omitted | codes omitted |
 | Equations | exact | a placeholder, read-only | a whole equation is one character; see below | excluded in deleted content |
 | Images, charts, SmartArt | exact | alt text | omitted (inserting images is the next release) | charts and SmartArt in deleted content are excluded |
 | Text boxes | exact | shown | | |

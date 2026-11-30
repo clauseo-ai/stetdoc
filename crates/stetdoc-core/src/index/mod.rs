@@ -5,8 +5,9 @@
 //! clause. It is derived data, read-only, and never decides for the caller: when a reference or a term is
 //! not unique, every candidate is returned.
 //!
-//! **Interface.** `PartsView::{doc_index, edges, bookmarks}` and their `_in` forms for a mode, `Index::{clauses,
-//! clause_of, resolve_clause, definitions, terms}`, `Edges::{outbound, inbound, all}`, `lookup` and `blocks_using`.
+//! **Interface.** `PartsView::{doc_index, edges, bookmarks}` and their `_in` forms for a mode, `PartsView::xref` (what a new
+//! cross-reference shows), `Index::{clauses, clause_of, resolve_clause, definitions, terms}`, `Edges::{outbound, inbound,
+//! all}`, `lookup` and `blocks_using`.
 //!
 //! **Invariants.**
 //! - Derived from the parts of a state through `PartsView::derived`, keyed by `BlockKey` and never by ref, so
@@ -37,6 +38,7 @@ mod labels;
 mod lookup;
 mod mentions;
 mod terms;
+mod xref;
 
 #[cfg(test)]
 pub(crate) mod testing;

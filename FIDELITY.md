@@ -17,6 +17,7 @@ that the edit touched (law L1 and L2). Anything stetdoc does not model is preser
 |---|---|---|---|---|
 | Everything in the package, including parts stetdoc does not model | exact | omitted when not modelled | omitted | omitted |
 | Paragraph text, runs, hyperlinks, unlocked content controls | exact | exact text | tracked, a cleaned word-level diff (normalized) | word-level |
+| Content controls that are locked, bound to data or show their placeholder | exact | text, read-only | a placeholder is filled by an untracked `replace` of exactly its text; locked and bound controls are read-only | see below |
 | Paragraph insert, delete, split, merge | exact | exact | tracked, paragraph-mark revisions | yes |
 | Tables, merged and nested | exact | exact | cell text, rows insert and delete | rows and cell text; table, row and cell properties omitted |
 | Table columns | exact | exact | omitted (next release) | omitted |

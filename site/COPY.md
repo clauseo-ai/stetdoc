@@ -46,7 +46,9 @@ Above it, a small label "Suggested", and a link "Other ways to install" that jum
 
 Every agent that edits a .docx's XML meets this dialog sooner or later. Word splits a sentence across many runs and stores tracked changes as XML structure. It refuses a file whose elements fall out of schema order. One slip in the XML and the document won't open.
 
-stetdoc checks every edit against the schema and Word's own rules before it writes a byte. A batch of edits applies completely or not at all.
+stetdoc checks every edit against the schema and Word's own rules before it writes a byte. A batch of edits applies completely or not at all, and an operation can name the paragraphs and rows it creates, so one batch can insert a clause and format each new paragraph.
+
+<!-- docs/decisions/0030-batch-local-names.md: an operation names the blocks it creates with as, and a later operation of the batch reaches them as $name -->
 
 **Artifact:** the plain Word dialog ("Microsoft Word" / "Word found unreadable content in contract.docx. Do you want to recover the contents of this document?" / Yes, No). Beside it, stetdoc's line: `validated 1 unit: no problems, and this file needs no separate check.`
 

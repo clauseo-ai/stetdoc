@@ -326,42 +326,49 @@ fn simple_with(inner: &str) -> String {
 }
 
 #[test]
-fn a_simple_field_with_no_content_goes_untracked_and_is_refused_tracked() {
-    // `Alpha {=PAGE|}beta.`, then `Tail.` and `Last {=PAGE|}one.`, which ends the body and is kept when deleted.
+fn a_simple_field_with_no_content_goes_with_a_deletion() {
+    // `Alpha {=PAGE|}beta.`, then `Tail.` and `Last {=PAGE|}one.`, which ends the body. Tracked, the field is written as a
+    // complex field with no result, all deleted, which rejecting gives back (issue #46; untracked, issue #17).
     let empty = r#"<w:fldSimple w:instr=" PAGE "/>"#;
-    let body = format!(
-        "<w:p>{}{empty}{}</w:p><w:p>{}</w:p><w:p>{}{empty}{}</w:p>",
-        wr("Alpha "),
-        wr("beta."),
-        wr("Tail."),
-        wr("Last "),
-        wr("one.")
+    let unfolded = concat!(
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>"#,
+        r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#
     );
-    for (ops, want) in [
+    let body_with = |first: &str, second: &str| {
+        format!(
+            "<w:p>{}{first}{}</w:p><w:p>{}</w:p><w:p>{}{second}{}</w:p>",
+            wr("Alpha "),
+            wr("beta."),
+            wr("Tail."),
+            wr("Last "),
+            wr("one.")
+        )
+    };
+    let body = body_with(empty, empty);
+    let first = body_with(unfolded, empty);
+    for (ops, rejected, want) in [
         (
             r#"{"op":"delete","ref":"p1","start":4,"end":8}"#,
+            &first,
             "Alphta. / Tail. / Last {=PAGE|}one.",
         ),
         (
             r#"{"op":"replace","ref":"p1","start":4,"end":8,"with":"X"}"#,
+            &first,
             "AlphXta. / Tail. / Last {=PAGE|}one.",
         ),
-        (r#"{"op":"delete","ref":"p1"}"#, "Tail. / Last {=PAGE|}one."),
+        (
+            r#"{"op":"delete","ref":"p1"}"#,
+            &first,
+            "Tail. / Last {=PAGE|}one.",
+        ),
         (
             r#"{"op":"delete","ref":"p3"}"#,
+            &body_with(empty, unfolded),
             "Alpha {=PAGE|}beta. / Tail.",
         ),
     ] {
-        let mut doc = open(&body);
-        edit(&mut doc, ops, false).unwrap_or_else(|e| panic!("{ops}: {e}"));
-        assert_eq!(shape(&doc), want, "{ops}: {}", main_xml(&doc));
-        assert!(doc.check().ok, "{ops}: {:?}", doc.check());
-        let mut doc = open(&body);
-        let e = edit(&mut doc, ops, true)
-            .err()
-            .unwrap_or_else(|| panic!("{ops} tracked was applied"));
-        assert_eq!(e.code(), ErrorCode::ReadonlyRegion, "{ops}: {e}");
-        assert!(e.to_string().contains("untracked"), "{ops}: {e}");
+        every_way_rejecting_to(&body, rejected, ops, want);
     }
 }
 

@@ -225,7 +225,7 @@ export const PARTS = {
 		id: 'clauses',
 		title: 'It knows where 11.1 is.',
 		body: [
-			'Lawyers cite clauses by number. Word works those numbers out when it draws the page, so they appear nowhere in the file. stetdoc computes them, and a search hands your agent the clause, a stable paragraph ref and the exact text.',
+			'Lawyers cite clauses by number. Word works those numbers out when it draws the page, so they appear nowhere in the file. stetdoc computes them, and a search hands your agent the clause, a stable paragraph ref and the exact text. When the agent cites a clause, `xref` writes a real Word cross-reference instead of a typed number, which Word renumbers with the clauses when it updates fields.',
 		],
 		command:
 			"stetdoc view msa.docx --find 'thirty' --find 'governing law'",
@@ -279,7 +279,7 @@ export const PARTS = {
 		id: 'xml',
 		title: 'Hands off the XML.',
 		body: [
-			'stetdoc gives your agent the document as text, with a ref on every paragraph and a number on every clause. The zip and its XML stay with stetdoc. In Claude Code, the plugin adds a hook that stops Claude from unzipping a .docx, scripting it with python-docx or rewriting its XML. The only way into the file is the one stetdoc checks.',
+			'stetdoc gives your agent the document as text, with a ref on every paragraph and a number on every clause. The zip and its XML stay with stetdoc. In Claude Code, the plugin adds a hook that stops Claude from unzipping a .docx, scripting it with python-docx or rewriting its XML, in Bash or PowerShell, and inside wrappers such as `bash -c` and `cmd /c`. The only way into the file is the one stetdoc checks.',
 		],
 		attempt: 'unzip -o msa.docx -d msa',
 		/** plugins/claude/hooks/docx-guard.sh's reply to that command, trimmed */

@@ -5,6 +5,8 @@
 //! delete a complex field whose runs are all in deletions, so once a tracked deletion has deleted all of a simple field's
 //! content, the element becomes the runs of a complex field, all deleted: begin, code, separate, the result as it was, end.
 //! Rejecting then gives back a complex field where the source had a `w:fldSimple`, with the same code, result and formatting.
+//! A simple field with no text, which a deletion holds but has no character of to mark, is written the same way, around its
+//! empty runs (issue #46).
 
 use super::cleanup::{is_attached, unwrap_element};
 use super::compiler::{Compiler, ParaView};
@@ -61,6 +63,44 @@ impl Compiler<'_, '_> {
             }
             left = kept;
         }
+    }
+
+    /// Writes as complex fields, all deleted, the simple fields with no text that a tracked deletion held
+    /// (`cleanup::is_blank_simple_field`, issue #46). Such a field has no character for the deletion to mark, so its content,
+    /// empty runs and range markers, goes into a deletion of this call first, and `unfold` then writes the field's runs around
+    /// it in that deletion, joined with the deletions on either side, as Word writes a deleted paragraph with its field.
+    pub(super) fn unfold_blank_simple_fields(
+        &mut self,
+        part: &Arc<str>,
+        fields: &[NodeId],
+    ) -> Result<(), StetError> {
+        for &field in fields {
+            if !is_attached(self.tree_ro(part)?, field) {
+                continue;
+            }
+            let stamp = self
+                .stamp()
+                .cloned()
+                .ok_or_else(|| internal("a tracked deletion has no stamp"))?;
+            let id = self.next_id()?;
+            let tree = self.tx.part_mut(part)?;
+            let wns_uri = wns(tree);
+            let del = create_w(tree, &wns_uri, "del")?;
+            write_revision_attrs(tree, del, &wns_uri, id, &stamp)?;
+            let content: Vec<NodeId> = tree
+                .node_ref(field)
+                .children()
+                .filter(|c| !is_w(c, "fldData"))
+                .map(|c| c.id())
+                .collect();
+            for c in content {
+                super::tree_ops::move_to(tree, c, del, None)?;
+                super::wrap::rename_deleted_text(tree, c)?;
+            }
+            insert(tree, field, None, del)?;
+            self.unfold(part, field, false)?;
+        }
+        Ok(())
     }
 
     /// Replaces the `w:fldSimple` `field`, whose content is all deleted, by the runs of a complex field around that content.

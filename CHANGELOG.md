@@ -5,6 +5,60 @@ All notable changes to stetdoc are recorded here. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html) from 1.0.0. Releases before
 1.0.0 may change the interface between minor versions.
 
+## [0.9.5] - 2026-11-30
+
+### Added
+
+- [Build on stetdoc](docs/build-on-stetdoc.md#gate-edits-with-your-own-policy) says how to put stetdoc behind a
+  policy of your own: check a batch against the schema, refuse operations by your rules, bound it with `--scope`,
+  dry-run it and read the receipt's warnings, then apply the same batch.
+- The `xref` operation inserts a cross-reference: a `REF` field to a paragraph, which Word recomputes when it updates
+  fields, in place of a typed number (`find`) or at an offset (`at`), tracked like any insertion. `show` picks the
+  clause number in relative, full or no context, or the paragraph's text. stetdoc stores the result it computes, so the
+  reference reads right before fields are updated; the relative number is not yet compared with Word's own update. A
+  hidden `_Ref` bookmark marks the target, one already there or a new one. See
+  [decision 0025](docs/decisions/0025-a-cross-reference-operation.md).
+
+### Fixed
+
+- A command guessed from habit got clap's nearest-spelling tip, which sent `stetdoc read` to `replace` and gave `find`
+  no tip at all. `read`, `cat`, `show` and the like are now refused with the exact `stetdoc view` command to run, and
+  `find`, `search` and `grep` with the `view --find` and `lookup` commands, built from the file and the text given. Any
+  other unknown command lists the commands, one line each, and says to run `stetdoc skills get core`. The guesses are
+  refusals and not aliases, so each task keeps one command. `stetdoc --help` now opens with the read, edit and check
+  loop.
+- The Claude Code guard hook read a program's name exactly as typed, so `python.exe`, `C:/Python312/python.exe`,
+  `PYTHON` and `unzip.exe` on a Word file went through. It now reads the name as Windows and macOS find it: any case,
+  either slash, a drive and a Windows extension.
+- The guard did not look inside wrappers, so `cmd /c "python ... a.docx"`, `bash -c '...'`, `timeout 30 python ...`,
+  `echo a.docx | xargs python ...`, and in PowerShell `Start-Process`, `iex` and `Invoke-Command { }`, went through. It
+  now looks through wrappers, cuts the script that `sh -c`, `cmd /c`, `pwsh -Command`, `eval`, `iex` and script blocks
+  are given into commands of its own, and counts a Word file that reaches a script through a pipe, a variable set in
+  the same tool call, a substitution or a glob such as `*.doc?`. [docs/agents.md](docs/agents.md#the-claude-code-guard-hook)
+  says what it still cannot see. Thanks to the user who reported both gaps.
+- A content control bound to data by `w15:dataBinding`, which Word 2013 and later write, was not read-only, though
+  one bound by `w:dataBinding` was. `view` showed it as plain, and an edit of its text, of its runs' or paragraph's
+  format, of its paragraph, or a tracked deletion of its row went through, and Word overwrites such an edit from the
+  custom XML part on open. Both bindings are now read-only alike: `view` marks the control `bound` and counts its
+  paragraphs as read-only, and those edits are refused with `readonly_region` (#47).
+- A tracked `insert` with `place: after` on a paragraph that ends a section, when a paragraph follows it, gave the new
+  paragraph the following paragraph's properties, such as its alignment, where an untracked insert, and a tracked one
+  after any other paragraph, gives it the anchor's. The new paragraph now takes the anchor's properties, the section
+  break aside, written as a tracked change of paragraph properties from the following paragraph's, so Reject All still
+  gives back the document as it was. Word shows that change as a formatting change on the new paragraph (#43).
+- A tracked deletion of a range, paragraph or row that held a simple field with no text failed or left the field behind.
+  A self-closing `<w:fldSimple w:instr=" PAGE "/>` was refused with `readonly_region`, and one that held only an empty
+  run (`<w:r><w:t/></w:r>`) stayed outside the deletion, so accepting a paragraph's deletion moved it into the next
+  paragraph. Such a field now goes with the deletion, as one with a result does: it is written as a complex field whose
+  runs are all deleted, with its empty run between the separator and the end, so accepting removes it and rejecting
+  gives back that complex field. An untracked deletion takes the empty run with the field (#46).
+- An insertion at the offset of a field with no width, such as an empty HYPERLINK field, went before that field, and
+  before a bookmark that ended inside it. So inserting new text at the start of a field's result and then deleting the
+  result, the route for replacing a field whose result is all a range holds, moved an empty field just before it, and its
+  bookmark, after the new text. The new text now goes after such a field, as after any element that ends where it is
+  inserted, and still before a field that starts there with a result. Replacing exactly a field's result stays
+  `readonly_region`, since the new text would be the field's result (#45).
+
 ## [0.9.4] - 2026-11-18
 
 ### Added
@@ -835,6 +889,7 @@ Releases, npm, PyPI, Homebrew and crates.io (`cargo install stetdoc --locked`, w
   paragraph the delete takes whole, or at a marker between paragraphs, as an empty-range comment if all its text goes.
   The edit used to be refused with `validation_failed`, and accepting such a tracked delete failed the same way.
 
+[0.9.5]: https://github.com/clauseo-ai/stetdoc/releases/tag/v0.9.5
 [0.9.4]: https://github.com/clauseo-ai/stetdoc/releases/tag/v0.9.4
 [0.9.3]: https://github.com/clauseo-ai/stetdoc/releases/tag/v0.9.3
 [0.9.2]: https://github.com/clauseo-ai/stetdoc/releases/tag/v0.9.2

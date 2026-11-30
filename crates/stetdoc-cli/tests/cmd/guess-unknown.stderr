@@ -1,0 +1,17 @@
+error[invalid_payload]: stetdoc has no `frobnicate` command.
+next: The commands:
+  view          read a document: an outline, a range, a clause, a search (--find), the revisions, the comments
+  lookup        find a defined term, a cross-reference, or what refers to a clause
+  inspect       the formatting of a block, or the styles, lists or sections
+  replace       replace text in one step, as tracked changes
+  comment       comment on text in one step
+  edit          apply a batch of operations
+  check         validate, and show every revision by author
+  compare       write a redline of two documents as tracked changes
+  unpack        write a working copy of a .docx to edit as text files
+  pack          write a working copy back into the .docx
+  skills        print the agent skill: stetdoc skills get core
+  init          install the skill for your agents
+  capabilities  list the operations and refusal codes
+  mcp           serve the commands as MCP tools
+Learn the loop: stetdoc skills get core

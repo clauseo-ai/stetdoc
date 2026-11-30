@@ -206,6 +206,8 @@ mod tests_edit_comments;
 #[cfg(test)]
 mod tests_edit_control_edges;
 #[cfg(test)]
+mod tests_edit_empty_field_gap;
+#[cfg(test)]
 mod tests_edit_empty_run;
 #[cfg(test)]
 mod tests_edit_field_in_control;
@@ -223,6 +225,8 @@ mod tests_edit_files;
 mod tests_edit_foreign;
 #[cfg(test)]
 mod tests_edit_insert_after;
+#[cfg(test)]
+mod tests_edit_insert_after_props;
 #[cfg(test)]
 mod tests_edit_last_mark;
 #[cfg(test)]
@@ -256,11 +260,15 @@ mod tests_edit_required;
 #[cfg(test)]
 mod tests_edit_review;
 #[cfg(test)]
+mod tests_edit_simple_blank;
+#[cfg(test)]
 mod tests_edit_simple_fields;
 #[cfg(test)]
 mod tests_edit_simple_unfold;
 #[cfg(test)]
 mod tests_edit_toc;
+#[cfg(test)]
+mod tests_edit_xref;
 #[cfg(test)]
 mod tests_inspect;
 #[cfg(test)]

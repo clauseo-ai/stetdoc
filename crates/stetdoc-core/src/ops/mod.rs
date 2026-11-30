@@ -19,9 +19,10 @@
 //! - An operation sees the document as the operation before it left it: a ref, a `find` and an offset are read from the
 //!   staged text.
 //!
-//! **Depends on.** `api`, `schema`, `wordml`, `styles`, `refs`, `state`, `revisions`, `comments`.
+//! **Depends on.** `api`, `schema`, `wordml`, `styles`, `refs`, `state`, `revisions`, `comments`, `index`.
 //!
-//! `schema` gives the names that a property container allows, which `props_names` checks.
+//! `schema` gives the names that a property container allows, which `props_names` checks. `index` gives what a new
+//! cross-reference shows (`PartsView::xref`), which `xref` writes.
 //!
 //! **Start reading.** `ops/mod.rs`, then any `ops/<name>.rs`.
 
@@ -42,6 +43,7 @@ mod target;
 mod text;
 mod units;
 mod validate;
+mod xref;
 
 use crate::api::batch::Batch;
 use crate::api::error::{ErrorCode, StetError};
@@ -105,6 +107,7 @@ fn label(op: &Op) -> String {
         Op::List(o) => o.r#ref.clone(),
         Op::Set(o) => o.r#ref.clone().unwrap_or_default(),
         Op::Row(o) => o.r#ref.clone(),
+        Op::Xref(o) => o.r#ref.clone(),
         Op::Comment(o) => o.r#ref.clone(),
         Op::Reply(o) => o.comment.clone(),
         Op::Resolve(o) => o.comment.clone(),
@@ -145,6 +148,7 @@ fn dispatch(
         Op::Split(o) => text::split(compiler, cx, base, o),
         Op::Merge(o) => text::merge(compiler, cx, base, o),
         Op::Row(o) => insert::row(compiler, cx, base, o),
+        Op::Xref(o) => xref::xref(compiler, cx, base, o),
         Op::Format(o) => props::format(compiler, cx, base, o),
         Op::Paragraph(o) => props::paragraph(compiler, base, o),
         Op::Style(o) => props::style(compiler, base, o),

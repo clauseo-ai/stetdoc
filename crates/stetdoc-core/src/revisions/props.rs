@@ -344,6 +344,31 @@ impl Compiler<'_, '_> {
         }
     }
 
+    /// Gives `new`, a tracked paragraph just made after `anchor`, a paragraph that ends a section, with the base properties
+    /// of its twin `twin`, the anchor's base properties, written as a change from the twin's (issue #43). Accepting leaves
+    /// the anchor's, as an untracked insert and an insert after any other paragraph have them, and rejecting gives the
+    /// twin's under either rule of which paragraph's properties a join keeps. The mark's run properties stay the twin's.
+    /// Nothing is done untracked, without a twin, or when `anchor` is not a paragraph that ends a section.
+    pub(super) fn take_base(
+        &mut self,
+        part: &Arc<str>,
+        new: NodeId,
+        twin: Option<NodeId>,
+        anchor: Option<NodeId>,
+    ) -> Result<(), StetError> {
+        let (Some(twin), Some(anchor)) = (twin, anchor) else {
+            return Ok(());
+        };
+        let tree = self.tree_ro(part)?;
+        let owns_break = is_w(&tree.node_ref(anchor), "p")
+            && find_chain(tree, anchor, &["pPr", "sectPr"]).is_some();
+        if !self.tracked() || twin == anchor || !owns_break {
+            return Ok(());
+        }
+        let edit = super::blocks_delete::alignment_edit(tree, anchor, new);
+        self.edit_container(part, new, &["pPr"], Direct::No, &edit)
+    }
+
     /// Edits the container at `path` below `owner`, in the way that `direct` and the track allow.
     pub(super) fn edit_container(
         &mut self,

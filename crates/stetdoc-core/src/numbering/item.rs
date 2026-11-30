@@ -45,6 +45,11 @@ pub struct ListItem {
     /// The label with the labels of its ancestors, as Word's `REF \w` shows it, trailing periods
     /// stripped. Empty unless the item is `Counted`.
     pub full: String,
+    /// The pieces of `full`, shallowest first, each with the zero-based level whose label it is. Empty unless the item is
+    /// `Counted`.
+    pub context: Vec<(u8, String)>,
+    /// The counters of the levels from the first to the item's own, as they stood at this paragraph.
+    pub values: Vec<i64>,
 }
 
 /// Something `numbering` approximated or could not follow. Projection and the receipt show these as

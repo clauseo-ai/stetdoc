@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "invalid_payload",
+    "message": "stetdoc has no `cat` command. To read a document, use `view`.",
+    "next": "Run: stetdoc view contract.docx\nIt shows the document, or an outline of a long one; then add --range p40..p60, --clause 4.2 or --find TEXT.\nLearn the loop: stetdoc skills get core"
+  }
+}

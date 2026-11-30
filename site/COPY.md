@@ -91,7 +91,9 @@ identical
 
 ## 4. It knows where 11.1 is.
 
-Lawyers cite clauses by number. Word works those numbers out when it draws the page, so they appear nowhere in the file. stetdoc computes them, and a search hands your agent the clause, a stable paragraph ref and the exact text.
+Lawyers cite clauses by number. Word works those numbers out when it draws the page, so they appear nowhere in the file. stetdoc computes them, and a search hands your agent the clause, a stable paragraph ref and the exact text. When the agent cites a clause, `xref` writes a real Word cross-reference instead of a typed number, which Word renumbers with the clauses when it updates fields.
+
+<!-- docs/decisions/0025-a-cross-reference-operation.md: xref inserts a REF field to a hidden _Ref bookmark, as Word's Cross-reference dialog does -->
 
 **Artifact:** the `stetdoc view msa.docx --find 'thirty' --find 'governing law'` output from the brief.
 
@@ -107,8 +109,8 @@ Lawyers cite clauses by number. Word works those numbers out when it draws the p
 
 ## 6. Hands off the XML.
 
-stetdoc gives your agent the document as text, with a ref on every paragraph and a number on every clause. The zip and its XML stay with stetdoc. In Claude Code, the plugin adds a hook that stops Claude from unzipping a .docx, scripting it with python-docx or rewriting its XML. The only way into the file is the one stetdoc checks.
-<!-- docs/agents.md 160-187: the guard blocks unzipping, scripting or python-docx on .docx files, and XML edits -->
+stetdoc gives your agent the document as text, with a ref on every paragraph and a number on every clause. The zip and its XML stay with stetdoc. In Claude Code, the plugin adds a hook that stops Claude from unzipping a .docx, scripting it with python-docx or rewriting its XML, in Bash or PowerShell, and inside wrappers such as `bash -c` and `cmd /c`. The only way into the file is the one stetdoc checks.
+<!-- docs/agents.md, The Claude Code guard hook: the guard blocks unzipping, scripting or python-docx on .docx files, and XML edits, in Bash and PowerShell and inside sh -c, cmd /c, pwsh -Command and the like -->
 
 ---
 

@@ -2,7 +2,7 @@
 
 ```console
 $ stetdoc capabilities
-stetdoc 0.9.4
+stetdoc 0.9.5
 formats: stet/1 (.md)
 complement: 1.0
 
@@ -18,6 +18,7 @@ operations:
   list            tracked    Changes the level of a list item, restarts its numbering at a number, or takes it out of the list.
   set             tracked    Sets any schema property of a paragraph, run, paragraph mark, section, table, row or cell.
   row             tracked    Inserts a table row, or deletes one.
+  xref            tracked    Inserts a cross-reference to a paragraph: a REF field, which Word recomputes when it updates fields, in place of some text or at an offset.
   comment         untracked  Adds a comment anchored to a range, or to the whole paragraph.
   reply           untracked  Replies to a comment thread.
   resolve         untracked  Resolves a comment thread, or reopens it.

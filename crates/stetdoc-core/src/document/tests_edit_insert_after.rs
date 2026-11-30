@@ -535,17 +535,17 @@ fn tracked_then_accepted(body: &str) -> (String, String) {
 }
 
 #[test]
-fn after_a_paragraph_that_ends_a_section_the_new_one_copies_the_next_and_needs_no_change_of_properties()
+fn after_a_paragraph_that_ends_a_section_the_new_one_takes_its_properties_as_a_change_from_the_next()
  {
-    // The new paragraph starts the next section, so it takes the next paragraph's properties, as its twin, and no
-    // `pPrChange` (no Formatted balloon in Word).
+    // The new paragraph is a copy of the next paragraph, its twin, whose properties it then changes to the anchor's, the
+    // section break aside, as an untracked insert has them (issue #43). The `pPrChange` holds the twin's, so rejecting
+    // gives them back under either rule of which paragraph's properties a join keeps.
     let anchor = para("Section.", BREAK);
     let body = format!("{anchor}{}", para("Next.", r#"<w:jc w:val="center"/>"#));
     let (tracked, accepted) = tracked_then_accepted(&body);
-    let new = r#"<w:p><w:pPr><w:jc w:val="center"/><w:rPr><w:ins w:id="0"/></w:rPr></w:pPr><w:ins w:id="1"><w:r><w:t>New.</w:t></w:r></w:ins></w:p>"#;
+    let new = r#"<w:p><w:pPr><w:jc w:val="left"/><w:rPr><w:ins w:id="1"/></w:rPr><w:pPrChange w:id="0"><w:pPr><w:jc w:val="center"/></w:pPr></w:pPrChange></w:pPr><w:ins w:id="2"><w:r><w:t>New.</w:t></w:r></w:ins></w:p>"#;
     assert!(tracked.contains(&format!("{anchor}{new}")), "{tracked}");
-    assert!(!tracked.contains("pPrChange"), "{tracked}");
-    let new = r#"<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>New.</w:t></w:r></w:p>"#;
+    let new = r#"<w:p><w:pPr><w:jc w:val="left"/></w:pPr><w:r><w:t>New.</w:t></w:r></w:p>"#;
     assert!(accepted.contains(&format!("{anchor}{new}")), "{accepted}");
 }
 

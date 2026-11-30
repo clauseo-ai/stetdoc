@@ -292,6 +292,43 @@ payload_within! {
     }
 }
 
+/// What a cross-reference shows, named as Word's Cross-reference dialog names it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum XrefShow {
+    /// The clause number in relative context (`\r`): the labels the citing paragraph shares with the target are left out.
+    #[default]
+    Number,
+    /// The clause number in full context (`\w`), such as `4.2(a)`.
+    NumberFullContext,
+    /// The clause number with no context (`\n`), such as `(a)`.
+    NumberNoContext,
+    /// The target paragraph's text.
+    Text,
+}
+
+payload! {
+    /// Inserts a cross-reference to a paragraph: a `REF` field to a hidden `_Ref` bookmark around the target's content, in
+    /// place of the text `find` names or at the offset `at`.
+    XrefOp {
+        /// The citing paragraph.
+        r#ref: String,
+        /// The paragraph the cross-reference points at.
+        to: String,
+        ; opt
+        /// The text the cross-reference replaces. It must match once, or `occurrence` says which match.
+        find: String,
+        /// Which match of `find` to use, counted from 1.
+        occurrence: u32,
+        /// The offset in the Final text where the cross-reference goes, replacing nothing.
+        at: u32,
+        /// What it shows. The clause number in relative context by default.
+        show: XrefShow,
+        /// Whether it is a hyperlink to the target (`\h`). True by default.
+        link: bool,
+    }
+}
+
 payload! {
     /// Replies to a comment thread. A newline in `text` is a paragraph break.
     ReplyOp {
@@ -383,6 +420,8 @@ pub enum Op {
     Set(SetOp),
     /// Insert or delete a table row.
     Row(RowOp),
+    /// Insert a cross-reference.
+    Xref(XrefOp),
     /// Add a comment.
     Comment(CommentOp),
     /// Reply to a comment.

@@ -60,6 +60,8 @@ pub(super) struct Piece {
     pub(super) start: usize,
     pub(super) end: usize,
     pub(super) with: String,
+    /// The instruction of a complex field whose result is `with`, for `insert_field`: the new text is then the field.
+    pub(super) instr: Option<String>,
 }
 
 impl Compiler<'_, '_> {
@@ -169,6 +171,7 @@ impl Compiler<'_, '_> {
                 start: range.start + e.range.start,
                 end: range.start + e.range.end,
                 with: e.with,
+                instr: None,
             })
             .collect();
         for piece in &pieces {
@@ -237,13 +240,14 @@ impl Compiler<'_, '_> {
             start: range.start,
             end: range.end,
             with: String::new(),
+            instr: None,
         };
         self.preflight(p, &deletion).is_err()
             || !matches!(self.foreign_item(p, loc.items), Ok(None))
     }
 
     /// Every check that can refuse an edit, run before anything changes.
-    fn preflight(&self, p: &ParaView, piece: &Piece) -> Result<(), StetError> {
+    pub(super) fn preflight(&self, p: &ParaView, piece: &Piece) -> Result<(), StetError> {
         let map = &p.map;
         if piece.start < piece.end {
             let loc = map
@@ -251,9 +255,6 @@ impl Compiler<'_, '_> {
                 .ok_or_else(|| invalid("a range lies outside the paragraph"))?;
             let loc = cover(p, loc)?;
             self.check_whole_items(p, loc.items.clone())?;
-            if self.tracked() {
-                self.refuse_empty_simple_fields(p, loc.items.clone())?;
-            }
             if !piece.with.is_empty() {
                 refuse_result_edit(p, piece, &loc)?;
             }
@@ -286,31 +287,6 @@ impl Compiler<'_, '_> {
         items: Range<usize>,
     ) -> Result<(), StetError> {
         self.check_items_in(p, items, true)
-    }
-
-    /// Refuses a tracked deletion of a `w:fldSimple` with no content (issue #17): it has no run that a `w:del` could hold, and
-    /// the element cannot stand in one, so a tracked deletion cannot mark it. Untracked, it goes with the range
-    /// (`apply_piece`'s `drop_empty_simple_fields`).
-    fn refuse_empty_simple_fields(
-        &self,
-        p: &ParaView,
-        items: Range<usize>,
-    ) -> Result<(), StetError> {
-        let tree = self.tree_ro(&p.part)?;
-        for i in items {
-            let Some(item) = p.map.items().get(i) else {
-                continue;
-            };
-            if item.kind == ItemKind::FieldBegin
-                && item.vis.in_mode(Mode::Final)
-                && super::cleanup::is_empty_simple_field(&tree.node_ref(item.node))
-            {
-                return Err(readonly(
-                    "this range holds a simple field with no result, which has no text that a tracked deletion could mark. Delete it untracked (--no-track), or edit the text around it.",
-                ));
-            }
-        }
-        Ok(())
     }
 
     fn check_items_in(

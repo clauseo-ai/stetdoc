@@ -63,7 +63,10 @@ const NOTES: [(&str, &str); 7] = [
         "Text of the paragraph, matched once unless occurrence says which.",
     ),
     ("occurrence", "Which match of find, from 1."),
-    ("to", "The last paragraph of a range of blocks."),
+    (
+        "to",
+        "The last paragraph of a range of blocks, or the paragraph an xref points at.",
+    ),
     ("comment", "A comment of the thread, such as c3."),
     (
         "ids",

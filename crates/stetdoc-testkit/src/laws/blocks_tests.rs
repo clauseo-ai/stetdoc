@@ -51,6 +51,46 @@ fn an_insertion_after_a_paragraph_whose_mark_is_gone_touches_the_paragraph_it_jo
 }
 
 #[test]
+fn a_tracked_delete_of_the_last_paragraph_after_a_merge_of_this_batch_touches_the_paragraph_before_the_merged_one()
+ {
+    // Field sample - ADDRESSBLOCK.docx, seed 7710703931059826528, batch 25: the merge of the empty p3 with p4 deletes p3's
+    // mark, so p3 already joins on to p4, and the tracked delete of p4, the body's last paragraph, takes the mark of p2,
+    // the paragraph with text before them, as it does when an earlier batch deleted p3's mark (revisions.md 3.2.2).
+    let para = |t: &str| format!("<w:p><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let body = format!(
+        "{}{}<w:p/>{}",
+        para("First."),
+        para("Second."),
+        para("Last.")
+    );
+    let bytes = Zip::new(entries_doc(&Doc::new().body(&body).bytes())).build();
+    let facts =
+        Facts::of(&Document::open(bytes.clone(), &OpenOptions::default()).unwrap()).unwrap();
+    let g = generated(
+        &[
+            ("merge", r#"{"op":"merge","ref":"p3"}"#),
+            ("delete", r#"{"op":"delete","ref":"p4"}"#),
+        ],
+        true,
+    );
+    let after = run_batch(&bytes, &[], &g.json(), true)
+        .unwrap()
+        .unwrap()
+        .saved;
+    per_block(&bytes, &after, &facts, &g).unwrap();
+    assert!(touched(&facts, &g).tops.contains("p2"));
+    // Untracked, the merge joins for real and nothing before it is touched.
+    let g = generated(
+        &g.ops
+            .iter()
+            .map(|o| (o.name, o.json.as_str()))
+            .collect::<Vec<_>>(),
+        false,
+    );
+    assert!(!touched(&facts, &g).tops.contains("p2"));
+}
+
+#[test]
 fn a_tracked_range_to_the_end_of_the_body_touches_the_paragraph_before_it() {
     // fdo64256.docx, batch 42 of seed 787681986111147656: the range takes p4 and the empty p5 whole, so the mark that goes
     // is p3's, the paragraph with text left before them.

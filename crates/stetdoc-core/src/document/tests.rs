@@ -49,7 +49,7 @@ fn capabilities_list_what_the_tables_hold() {
     let names: Vec<&str> = caps.ops.iter().map(|o| o.name.as_str()).collect();
     let table: Vec<&str> = OPS.iter().map(|o| o.name).collect();
     assert_eq!(names, table);
-    assert_eq!(caps.ops.len(), 19);
+    assert_eq!(caps.ops.len(), 20);
     let replace = &caps.ops[0];
     assert!(replace.trackable && replace.reversible);
     assert!(

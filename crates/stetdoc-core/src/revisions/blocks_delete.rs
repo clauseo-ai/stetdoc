@@ -56,7 +56,7 @@ pub(super) fn copied_base(tree: &SpanTree, para: NodeId) -> Vec<PropElement> {
 }
 
 /// The edit that makes the base properties of Q those of P: P's are set, by the copy rule, and what only Q has is cleared.
-fn alignment_edit(tree: &SpanTree, p: NodeId, q: NodeId) -> PropEdit {
+pub(super) fn alignment_edit(tree: &SpanTree, p: NodeId, q: NodeId) -> PropEdit {
     let base = |para: NodeId| base_of(tree, para);
     let from: Vec<PropElement> = copied_base(tree, p);
     let clear = base(q)

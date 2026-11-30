@@ -187,7 +187,7 @@ One convention serves the CLI's `--json`, the napi marshalling and the schema, s
 
 ### 2.1 The set
 
-Nineteen operations, among them `edit-comment` and `delete-note` from `comments-and-notes`. `Within` stands for a text range inside one paragraph, which is `find` (with an optional `occurrence`) or
+Twenty operations, among them `edit-comment` and `delete-note` from `comments-and-notes`. `Within` stands for a text range inside one paragraph, which is `find` (with an optional `occurrence`) or
 `start` and `end`, or nothing for the whole paragraph. It is written out as the four fields on each payload struct, by a macro,
 and not as a `#[serde(flatten)]` struct, because serde cannot refuse an unknown field through `flatten`. A field in bold is required.
 
@@ -204,6 +204,7 @@ and not as a `#[serde(flatten)]` struct, because serde cannot refuse an unknown 
 | `list` | **ref**, one of `level`, `restart` (a number), `remove` | list level, restart at a number, or no list | `w:pPrChange` | yes |
 | `set` | **props**, `clear`, `target`, `ref`, `section`, `cell`, Within | any schema property on a paragraph, run, mark, section, table, row or cell | the matching `*PrChange` | yes |
 | `row` | **ref** (a row), **action** (`insert` or `delete`), `place`, `cells` | inserts a row with the given cell texts, or deletes the row | `w:trPr/w:ins`, `w:trPr/w:del` | yes |
+| `xref` | **ref**, **to** (the target), one of `find` (with `occurrence`) and `at`, `show`, `link` | a `REF` field to the target paragraph in place of `find`'s text or at `at`, and a hidden `_Ref` bookmark in the target unless one is there (decision 0025) | `w:ins`, `w:del`; the bookmark untracked | yes |
 | `comment` | **ref**, **text**, Within, `initials` | a new comment anchored to the range or the paragraph | comment parts, never tracked | no |
 | `reply` | **comment**, **text** | a reply to a thread | never tracked | no |
 | `resolve` | **comment**, `reopen` | resolves a thread, or reopens it | never tracked | no |
@@ -275,6 +276,7 @@ of its own to the document. The cross-paragraph `delete` is table 2.3 of `revisi
 | `split`, `merge` | `split_block(block, at)`. `merge_blocks(first, second)`, where `second` defaults to the next paragraph of the same container that is not a deleted block, and a merge with none is `cross_block` |
 | `format`, `paragraph`, `style`, `list`, `set` | `set_props(target, PropEdit)`. `style` checks that the style exists, by id first and then by name ignoring case. `list level` sets `numPr`, `list restart` is `new_list_instance(num_id, ilvl, at)` and then `set_props` with the new `numId`, and `list remove` sets `numId` 0 |
 | `row` | `insert_row(anchor, place, cells)`, or `delete_block(row)` |
+| `xref` | `insert_field(block, range, instr, result)`, then `place_markers(target, span, bookmark)` when it adds a bookmark; the result and the span come from `PartsView::xref` (`index`) |
 | `accept`, `reject` | one `resolve(tx, index, steps)` for each run of **consecutive** accept and reject operations, never moving an operation across an edit (`revisions` H4) |
 | `comment`, `reply`, `resolve`, `edit-comment`, `delete-comment` | `comments::add`, `reply`, `set_resolved`, `edit`, `delete` with the `Compiler` and the stamp (`comments-and-notes` 4) |
 | `delete-note` | `comments::delete_note` (`comments-and-notes` 6) |

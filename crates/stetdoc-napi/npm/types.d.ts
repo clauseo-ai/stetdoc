@@ -632,6 +632,22 @@ export type Op = {
   /** The row. */
   ref: string;
 } | {
+  /** The offset in the Final text where the cross-reference goes, replacing nothing. */
+  at?: number | null;
+  /** The text the cross-reference replaces. It must match once, or `occurrence` says which match. */
+  find?: string | null;
+  /** Whether it is a hyperlink to the target (`\h`). True by default. */
+  link?: boolean | null;
+  /** Which match of `find` to use, counted from 1. */
+  occurrence?: number | null;
+  op: "xref";
+  /** The citing paragraph. */
+  ref: string;
+  /** What it shows. The clause number in relative context by default. */
+  show?: XrefShow | null;
+  /** The paragraph the cross-reference points at. */
+  to: string;
+} | {
   /** One past the last character of the range, as an offset in the Final text. */
   end?: number | null;
   /** The text to find in the paragraph's Final text. It must match once, or `occurrence` says which match. */
@@ -1188,3 +1204,6 @@ export type Warning = {
 };
 
 export type WarningCode = "looks_hidden" | "hidden_text" | "numbering_approximate" | "read_anomaly" | "opaque_content" | "unreferenced_note" | "duplicate_number" | "looks_like_rewrite" | "split_at_wrap" | "no_change" | "own_text_removed" | "property_change_folded" | "revision_removed_with_text" | "quotes_curled" | "quotes_straightened" | "find_matched_loosely" | "already_resolved" | "reply_to_resolved" | "anchor_emptied" | "comment_removed" | "compare_revisions_accepted" | "compare_paragraph_replaced" | "compare_not_redlined" | "compare_not_restored" | "compare_keys_merged" | "compare_table_replaced" | "compare_story_unmatched" | "compare_comments_dropped" | "compare_bookmarks_dropped" | "compare_hyperlinks_unlinked" | "compare_objects_dropped" | "compare_notes_dropped" | "compare_lists_dropped" | "outline_shown" | "repaired" | "ref_retargeted" | "ref_unresolved" | "definition_removed" | "kept_required_paragraph" | "row_outside_repeating_section" | "repeating_section_unwrapped_by_word" | "compare_not_tracked";
+
+/** What a cross-reference shows, named as Word's Cross-reference dialog names it. */
+export type XrefShow = "number" | "number-full-context" | "number-no-context" | "text";

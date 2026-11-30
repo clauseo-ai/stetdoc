@@ -1,0 +1,4 @@
+error[invalid_payload]: stetdoc has no `read` command. To read a document, use `view`.
+next: Run: stetdoc view 'Supply Agreement.docx'
+It shows the document, or an outline of a long one; then add --range p40..p60, --clause 4.2 or --find TEXT.
+Learn the loop: stetdoc skills get core

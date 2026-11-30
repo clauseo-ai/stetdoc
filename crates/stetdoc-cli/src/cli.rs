@@ -4,6 +4,14 @@
 use clap::{ArgGroup, Args, Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
 
+/// The first lines of `stetdoc --help`: the loop, so an agent that runs `--help` before the skill starts on the right path.
+const START: &str = "\
+Start here: read, edit, check.
+  stetdoc view FILE.docx                        read it; then --find TEXT or --clause 4.2
+  stetdoc replace FILE.docx OLD NEW --in-place  change text as tracked changes (or edit, comment)
+  stetdoc check FILE.docx                       see every revision it holds, by author
+The whole loop and its rules: stetdoc skills get core";
+
 /// Read and edit Word documents as text, and write the edits back as real tracked changes.
 ///
 /// stetdoc turns a .docx into a working copy of plain text files. Edit them with any tool, check the redline, and pack:
@@ -12,6 +20,7 @@ use std::path::PathBuf;
 #[command(
     name = "stetdoc",
     version,
+    before_help = START,
     disable_help_subcommand = true,
     max_term_width = 100
 )]

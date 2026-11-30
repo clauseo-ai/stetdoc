@@ -368,6 +368,18 @@ pub(super) fn is_empty_simple_field(n: &NodeRef<'_>) -> bool {
         })
 }
 
+/// True for a `w:fldSimple` with no text: one that `is_empty_simple_field`, or that holds empty runs besides (`<w:r><w:t/></w:r>`,
+/// `join::is_empty_run`), which have no width either. A deletion that holds such a field removes it (issue #46).
+pub(super) fn is_blank_simple_field(n: &NodeRef<'_>) -> bool {
+    is_w(n, "fldSimple")
+        && n.children().all(|c| {
+            super::carve::is_transparent(&c)
+                || is_w(&c, "fldData")
+                || super::join::is_empty_run(&c)
+                || (!c.is_element() && c.kind() != NodeKind::Text)
+        })
+}
+
 /// Unwraps each hyperlink or simple field of `links` that is still in the tree and is empty (`is_empty_link`,
 /// `is_empty_simple_field`): an edit that removed all of a link's text removes the link, and one that removed all of a simple
 /// field's result removes the field. Their markers take their place. One element can hold another (a link that ends with a

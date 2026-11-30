@@ -555,7 +555,7 @@ Both touch the paragraph. The ids are minted by the caller from `Tx::next_annota
 
 | Code | When |
 |---|---|
-| `readonly_region` | text or property edit in a deleted block; a range that cuts into a field, or a gap strictly inside a field result, or a delete, merge or split at a paragraph that begins or ends a field that spans paragraphs; text in a locked, data-bound or placeholder content control; a property edit on a container that holds another author's pending `*PrChange`; `merge_blocks` where either paragraph carries a section break, or where either holds another author's pending `pPrChange`; a tracked `insert_block(R, After)` where R ends both its container and a section; `split_block` inside an inline content control or a `w:fldSimple`; a tracked deletion of a range that holds a `w:fldSimple` with no content; `delete_block` on a row that another revision already deletes |
+| `readonly_region` | text or property edit in a deleted block; a range that cuts into a field, or a gap strictly inside a field result, or a delete, merge or split at a paragraph that begins or ends a field that spans paragraphs; text in a locked, data-bound or placeholder content control; a property edit on a container that holds another author's pending `*PrChange`; `merge_blocks` where either paragraph carries a section break, or where either holds another author's pending `pPrChange`; a tracked `insert_block(R, After)` where R ends both its container and a section; `split_block` inside an inline content control or a `w:fldSimple`; `delete_block` on a row that another revision already deletes |
 | `cross_block` | `merge_blocks` of two blocks that are not neighbouring paragraphs of one container (neighbouring in `Final`: only deleted blocks may lie between them); a table range for a paragraph primitive |
 | `invalid_payload` | an offset outside the text or inside an atom or surrogate pair, a character that cannot be written, an empty or over-long author, a date that is not a real ISO 8601 date and time, a `PropEdit` that cannot be placed |
 | `unsupported` | an edit whose target is inside a text box (the text boxes of `Story::text_boxes` have no refs, so `ops` refuses before the compiler), and a primitive that is not built in 1.0 |
@@ -717,7 +717,8 @@ stetdoc writes the same shapes and chooses by position:
   `w:altChunk`, then a table or a content control), so the new paragraph never lands inside a range that R
   stood outside of, and R keeps its `w:pPr` byte for byte (issue 18). **After a paragraph that carries a section break** the
   shape is that X even when a paragraph follows, because Y would move the break onto the new paragraph and the section would
-  end one paragraph later; the X is a copy of the next paragraph, its twin, so it needs no `pPrChange`. Where Y is refused because
+  end one paragraph later; the X is a copy of the next paragraph, its twin, whose base properties it changes to R's with an
+  alignment `pPrChange`, so it looks like R as an untracked insertion does (issue 43). Where Y is refused because
   R's mark holds a pending revision (inserted, deleted or moved) or because the edit needs a `pPrChange` where another
   author's is pending, the X is the same copy of the next paragraph. Two `ins` cannot be on one mark, and a pending deleted mark is left alone. **At the end of a container where Y
   cannot go** (R's mark is deleted or moved, or the edit needs a `pPrChange` where another author's is pending) the insertion
@@ -752,8 +753,10 @@ author's revision written under a new id.
 
 **X in detail.** The new paragraph stands before its **twin**, the paragraph that rejecting its mark joins it
 into (the paragraph after it). Its `w:pPr` is a copy of the twin's by the copy rule, with our `ins` first in the
-mark's `w:rPr`, and its text is in one `w:ins`. After a paragraph that ends a section it is therefore a paragraph of the
-next section, as the twin is, and needs no change of properties. When `NewParagraph::props` makes it differ from the twin,
+mark's `w:rPr`, and its text is in one `w:ins`. After a paragraph R that ends a section it then takes R's base properties,
+the section break aside, as a change of properties from the twin's (`Compiler::take_base`, issue 43): accepting leaves
+R's, as an untracked insertion and a Y have them, and rejecting gives the twin's. The mark's run properties stay the
+twin's. When `NewParagraph::props` makes it differ from the twin,
 the edit is applied and the paragraph gets a `pPrChange` whose snapshot is the twin's base properties, so that rejecting
 gives the twin's properties whichever answer 3.2.4 turns out to have. With **no twin** (X after the last paragraph, `RP039`)
 there is nothing to join into, the paragraph is copied from R, and edits are applied with no `pPrChange`. That is now
@@ -1110,7 +1113,10 @@ and `end`, with `delInstrText` and `delText`. It writes an inserted field as `in
   deleted inside it. With two changes, rejecting one would take a marker and leave the other's text without a field,
   while the source keeps the field; Word's Accept All may leave an empty field there, a known gap. An insertion that holds only deletions
   (another author's text that this call deleted) is in neither mode, so a result made of deleted text and such insertions
-  is deleted whole, and the field is written as a complex field.
+  is deleted whole, and the field is written as a complex field. A `w:fldSimple` with no text (none at all, or only empty
+  runs and range markers) has no width, and a deletion that holds it has no character of it to mark, so
+  `simple_unfold::unfold_blank_simple_fields` first moves its content into a `w:del` of the call, as `w:delText`, and then
+  writes the field around it the same way: begin, code, separate, the empty runs, end (issue #46).
 
   The first build (issue #24) kept the element, `w:fldSimple > w:del > w:r > w:delText`, so that rejecting gave the
   source back byte for byte. Word for Mac 16.114 does not read that as a deleted field: its Accept All removed the text
@@ -1231,7 +1237,11 @@ the place from that.
    (`bookmarkEnd`, `commentRangeEnd`, `permEnd`, `moveFromRangeEnd`, `moveToRangeEnd`) and after every excluded
    item that follows it, and before the first range-**start** marker or the right neighbour, whichever
    comes first. So new text never joins a bookmark or a comment range at its edge, and it lands after a deleted
-   word, which is where Word puts text typed over a selection.
+   word, which is where Word puts text typed over a selection. A field with no width that begins and ends at the gap
+   (no result, or an empty one) is an element that ends there, so the run goes after its `end`, and after the markers
+   in it, and still before a field that begins there with a result (`text_apply::past_empty_fields`, issue #45).
+   Inserting before a field's result and then deleting the result therefore leaves an empty field before it where it
+   was, as inserting after the result and deleting does.
 3. **Wrapper.** If the position is inside a revision wrapper, whether it is ours, another author's or a
    `moveTo`, the wrapper is split there: the children after the position move into a new wrapper that
    copies author and date and gets a new id, and our `w:ins` sits between the two. (Word does the same:
@@ -2051,7 +2061,7 @@ These ten decisions settled the questions of the first version of this design. E
 | # | Decision | Applied in |
 |---|---|---|
 | 1 | A merge of paragraphs whose properties differ writes the alignment `pPrChange` | 3.2.3, 3.2.4 |
-| 2 | Insert-after uses Word's Enter shape (Y), insert-before the self-contained shape (X). **Revised (issue 18): Y keeps the anchor's children, empty ones included, and never goes after a paragraph that carries a section break; there, and wherever else Y is refused, the X is a copy of the next paragraph, so it starts the next section and needs no change of properties. X goes directly after the anchor, before any markup that follows, and copies the anchor when no paragraph follows. Two limits of Y remain: the anchor's copy is in schema order (a copy in another order would be a new `schema_non_canonical_order` finding), and accepting or rejecting the mark drops an empty `w:pPr` or mark `w:rPr` the anchor had (the resolver cannot tell it from one the mark emptied, and the join drops empty ones, 6.2)** | 3.2.1. Position decides: Y when a paragraph follows, the mark is clean and the anchor ends no section, or when nothing follows in the container; X otherwise (`RP039`) |
+| 2 | Insert-after uses Word's Enter shape (Y), insert-before the self-contained shape (X). **Revised (issue 18): Y keeps the anchor's children, empty ones included, and never goes after a paragraph that carries a section break; there, and wherever else Y is refused, the X is a copy of the next paragraph, so it starts the next section, and after a section break it takes the anchor's base properties as an alignment `pPrChange` from the next paragraph's (issue 43). X goes directly after the anchor, before any markup that follows, and copies the anchor when no paragraph follows. Two limits of Y remain: the anchor's copy is in schema order (a copy in another order would be a new `schema_non_canonical_order` finding), and accepting or rejecting the mark drops an empty `w:pPr` or mark `w:rPr` the anchor had (the resolver cannot tell it from one the mark emptied, and the join drops empty ones, 6.2)** | 3.2.1. Position decides: Y when a paragraph follows, the mark is clean and the anchor ends no section, or when nothing follows in the container; X otherwise (`RP039`) |
 | 3 | Deleting your own pending insertion removes it outright, and the receipt says what was removed | 4.1, `Effect::removed_own` and `swallowed` |
 | 4 | Formatting under another author's pending `*PrChange` is `readonly_region`. **Extended in review: untracked mode does not rewrite or hide another author's pending change either**, for text and properties alike: `readonly_region`, with a message saying to accept or reject that change first. Untracked still means the author's own changes go untracked | 4.3, 4.5, 5.5, `foreign.rs` |
 | 5 | `w:date` is the wall-clock time of the date the caller gives, with seconds and `Z`: Word's local time labelled `Z`. A UTC caller gets UTC. The CLI defaults to local time and the receipt records the date written. No `dateUtc` in 1.0 | 5.3, `RevStamp`. `FIDELITY.md` and checklist C4 |

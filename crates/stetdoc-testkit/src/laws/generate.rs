@@ -3,7 +3,7 @@
 //! [`Facts::of`] reads what an agent could read: the `json/1` view of the body, the notes and the headers (refs, the Final text
 //! that offsets count in, list labels, read-only flags, tables and their rows, revision ids, authors), and the appendix of the
 //! body view (comment ids and their authors, note ids). [`generate`] makes a batch from those facts with a [`Rng`]: one to four
-//! operations of the nineteen, valid payloads and edge ones (an empty range, an offset at either end, an emoji, a tab, a line
+//! operations of the twenty, valid payloads and edge ones (an empty range, an offset at either end, an emoji, a tab, a line
 //! break, quotes, a long text, a merge with no neighbour, a table where a paragraph is wanted), tracked or not, and now and then
 //! an operation that must be refused, which carries the codes it may be refused with. The same seed and the same facts always
 //! give the same batch, so a failure reproduces from its seed.
@@ -123,6 +123,7 @@ pub const NAMES: &[&str] = &[
     "list",
     "set",
     "row",
+    "xref",
     "comment",
     "reply",
     "resolve",

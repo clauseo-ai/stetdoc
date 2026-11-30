@@ -317,10 +317,10 @@ reading" file to exist.
 | `numbering` | Clause numbers | `StoryNumbers::{build, clause_number, full_context, notes_at}` | `numbering/counters.rs` |
 | `refs` | Ref allocation, namespaces, base tokens, stability | `RefTable::{resolve, allocate, tombstone, rebind, merge, persist, restore}`, `BaseToken` | `refs/table.rs` |
 | `state` | Committed state, staging and derived caches | `State`, `PartsView`, `Tx::{part_mut, add_relationship, remove_relationships, touch, retire, rebind, merge, edited_clones, commit, discard}`, `State::{cascade, numbers, opened_bytes, opened_source}`, `PartsView::{content_type, cascade, numbers, sites, site, cascade_deps, numbers_deps}`, `SiteHandle` | `state/mod.rs` |
-| `revisions` | Every revision shape Word writes; accept and reject | `Compiler::{replace_text, set_props, insert_block, delete_block, split_block, merge_blocks, insert_row, place_markers, …}`, `resolve(tx, &mut ChangeIndex, &[Step])`, `changes` | `revisions/mod.rs` |
+| `revisions` | Every revision shape Word writes; accept and reject | `Compiler::{replace_text, set_props, insert_block, delete_block, split_block, merge_blocks, insert_row, insert_field, place_markers, …}`, `resolve(tx, &mut ChangeIndex, &[Step])`, `changes` | `revisions/mod.rs` |
 | `comments` | Writing comments and deleting notes | `add`, `reply`, `set_resolved`, `edit`, `delete`, `reconcile`, `delete_note` | `comments/add.rs` |
 | `threads` | Comments, threads, anchors and the consistency of the comment parts | `Threads::{of, comments, threads, comment, thread_of, covered_text, counts}`, `audit` | `threads/read.rs` |
-| `index` | Clauses, defined terms and cross-references | `PartsView::{doc_index, edges, bookmarks}` and their `_in` forms for a mode, `Index::{clauses, clause_of, resolve_clause, definitions, terms}`, `Edges::{outbound, inbound, all}`, `lookup`, `blocks_using` | `index/mod.rs` |
+| `index` | Clauses, defined terms and cross-references | `PartsView::{doc_index, edges, bookmarks, xref}` and their `_in` forms for a mode, `Index::{clauses, clause_of, resolve_clause, definitions, terms}`, `Edges::{outbound, inbound, all}`, `lookup`, `blocks_using` | `index/mod.rs` |
 | `check` | Validity under the no-new-violations rule, and the findings of a check | `edit(&Tx, &Declared) -> Result<Verified, StetError>`, `document(&PartsView) -> CheckReport`, `scan_unit(&SpanTree, NodeId)`, `scan_part(&SpanTree)`, `unit_keys(&PartsView, &BlockKey)`, `undeclared(&PartsView, PartId)` | `check/mod.rs` |
 | `ops` | Operations into compiler calls, and the two syntaxes of a batch | `apply(&Batch, &mut Tx) -> Result<Applied, StetError>`, `Batch::{parse, to_json, to_block}`, `validate::batch`, the quote policy | `ops/mod.rs`, then any `ops/<name>.rs` |
 | `projection` | Rendering, selection, paging, parsing edited files | `view(&State, &ViewSpec) -> View`, `render_files`, `render_blocks`, `lookup`, `render_lookup`, `files::to_batch(&State, &ReadableFiles, &Limits) -> Planned` | `projection/model.rs` |
@@ -357,7 +357,7 @@ a row above it. Change the table and the code together.
 | `threads` | `api`, `xml`, `schema`, `wordml`, `state` |
 | `index` | `api`, `wordml`, `styles`, `numbering`, `state` |
 | `check` | `api`, `package`, `xml`, `schema`, `wordml`, `state`, `threads` |
-| `ops` | `api`, `schema`, `wordml`, `styles`, `refs`, `state`, `revisions`, `comments` |
+| `ops` | `api`, `schema`, `wordml`, `styles`, `refs`, `state`, `revisions`, `comments`, `index` |
 | `projection` | `api`, `wordml`, `styles`, `numbering`, `refs`, `state`, `revisions`, `index`, `threads` |
 | `compare` | `api`, `package`, `xml`, `schema`, `wordml`, `styles`, `numbering`, `state`, `revisions` |
 | `document` | any of the above |
@@ -368,6 +368,10 @@ a row above it. Change the table and the code together.
 runs `check::scan_unit` on each unit that holds a revision it created. `check` must never depend on
 `revisions` (it depends on `threads`, `state`, `wordml` and `schema`, none of which does), so the
 table stays acyclic. `check` keeps its own list of the elements the compiler renames for that reason.
+
+**`ops` depends on `index`** so that `xref` stores the number of a new cross-reference as `view` and `lookup` compute it
+(`PartsView::xref`), and no second copy of the clause rules is needed. `index` depends on nothing that depends on `ops`.
+[Decision 0025](docs/decisions/0025-a-cross-reference-operation.md) records why.
 
 **`fuzz` is the one module that is not private.** It exists only with the off-by-default
 `fuzzing` feature, which makes it a public module of the crate, and a build without the

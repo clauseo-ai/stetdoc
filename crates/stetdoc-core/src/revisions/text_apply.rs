@@ -25,7 +25,7 @@ impl Compiler<'_, '_> {
         piece: &Piece,
         range: &Range<usize>,
     ) -> Result<(), StetError> {
-        if !self.tracked() && self.untracked_in_place(p, starts, piece)? {
+        if !self.tracked() && piece.instr.is_none() && self.untracked_in_place(p, starts, piece)? {
             return Ok(());
         }
         let map = &p.map;
@@ -43,6 +43,9 @@ impl Compiler<'_, '_> {
         } else {
             keep_for(self.tree_ro(&p.part)?, p, selection)
         };
+        // The simple fields with no text that a tracked deletion holds, written as deleted complex fields once the new text is
+        // in place, as the place may be next to one.
+        let mut blank = Vec::new();
         let (format, mut boundary, depth_item) = if piece.start < piece.end {
             let loc = map
                 .locate(Mode::Final, piece.start..piece.end)
@@ -78,9 +81,14 @@ impl Compiler<'_, '_> {
             let carved = self.carve(p, &loc)?;
             let grouped = groups(self.tree_ro(&p.part)?, &carved.units);
             let boundary = self.delete_groups(p, grouped)?;
-            let boundary = self.drop_empty_simple_fields(p, empty_fields, boundary)?;
+            let boundary = if self.tracked() {
+                blank = empty_fields;
+                boundary
+            } else {
+                self.drop_empty_simple_fields(p, empty_fields, boundary)?
+            };
             if piece.with.is_empty() {
-                return Ok(());
+                return self.unfold_blank_simple_fields(&p.part, &blank);
             }
             let boundary =
                 boundary.ok_or_else(|| internal("a deletion left no place for the new text"))?;
@@ -90,7 +98,9 @@ impl Compiler<'_, '_> {
                 .gap(Mode::Final, piece.start)
                 .ok_or_else(|| internal("an offset that was checked is outside the paragraph"))?;
             let format = self.format_source(p, gap.left, gap.right)?;
-            let boundary = match (gap.left, gap.right) {
+            // Past the fields with no width that stand at the gap, as past any element that ends there (issue #45).
+            let left = past_empty_fields(p, gap.between.clone()).or(gap.left);
+            let boundary = match (left, gap.right) {
                 (Some(l), Some(r)) if l == r => {
                     let item = *map
                         .items()
@@ -103,7 +113,7 @@ impl Compiler<'_, '_> {
                 (Some(l), _) => self.boundary_after_item(p, l)?,
                 (None, _) => self.boundary_at_start(p)?,
             };
-            (format, boundary, gap.left)
+            (format, boundary, left)
         };
         let (settled, ends) = self.settle_keeping(&p.part, boundary, SettleMode::Insert, &keep)?;
         boundary = settled;
@@ -120,17 +130,22 @@ impl Compiler<'_, '_> {
                 .and_then(|f| parent_of(tree, f))
                 .is_some_and(|ppr| is_w(&tree.node_ref(ppr), "pPr"))
         };
-        let run = if from_mark {
-            self.build_mark_run(&p.part, &piece.with, format)?
+        if let Some(instr) = &piece.instr {
+            self.place_field(&p.part, boundary, (format, from_mark), instr, &piece.with)?;
         } else {
-            self.build_run(&p.part, &piece.with, format)?
-        };
-        self.place_run(&p.part, boundary, run)?;
-        Ok(())
+            let run = if from_mark {
+                self.build_mark_run(&p.part, &piece.with, format)?
+            } else {
+                self.build_run(&p.part, &piece.with, format)?
+            };
+            self.place_run(&p.part, boundary, run)?;
+        }
+        self.unfold_blank_simple_fields(&p.part, &blank)
     }
 
-    /// The simple fields with no content among a deletion's items, found before the deletion changes anything: a field that the
-    /// deletion itself empties is removed after the new text is placed (`unwrap_emptied_links`), as the place may be inside it.
+    /// The simple fields with no text among a deletion's items (`cleanup::is_blank_simple_field`), found before the deletion
+    /// changes anything: a field that the deletion itself empties is removed after the new text is placed
+    /// (`unwrap_emptied_links`), as the place may be inside it.
     fn empty_simple_fields(
         &self,
         p: &ParaView,
@@ -144,14 +159,14 @@ impl Compiler<'_, '_> {
             .iter()
             .filter(|i| i.kind == ItemKind::FieldBegin && i.vis.in_mode(Mode::Final))
             .map(|i| i.node)
-            .filter(|n| super::cleanup::is_empty_simple_field(&tree.node_ref(*n)))
+            .filter(|n| super::cleanup::is_blank_simple_field(&tree.node_ref(*n)))
             .collect())
     }
 
-    /// Removes the simple fields with no content that a deletion held (`empty_simple_fields`): untracked, they go with the text
-    /// around them, as they have no run to delete (issue #17). A tracked deletion of one was refused before
-    /// (`text::refuse_empty_simple_fields`). Their range markers stay where they were. Returns the place for the new text, moved
-    /// past a field that went.
+    /// Removes the simple fields with no text that an untracked deletion held (`empty_simple_fields`): they go with the text
+    /// around them, empty runs and all, as they have no character to delete (issues #17 and #46). Their range markers stay
+    /// where they were. Returns the place for the new text, moved past a field that went. A tracked deletion writes them as
+    /// deleted complex fields instead (`unfold_blank_simple_fields`).
     fn drop_empty_simple_fields(
         &mut self,
         p: &ParaView,
@@ -167,6 +182,15 @@ impl Compiler<'_, '_> {
                 continue;
             }
             let next = tree.node_ref(field).next_sibling().map(|s| s.id());
+            let hollow: Vec<NodeId> = tree
+                .node_ref(field)
+                .child_elements()
+                .filter(super::join::is_empty_run)
+                .map(|c| c.id())
+                .collect();
+            for run in hollow {
+                detach(tree, run)?;
+            }
             super::cleanup::unwrap_emptied_links(tree, &[field])?;
             if let Some(b) = boundary.as_mut()
                 && b.before == Some(field)
@@ -275,4 +299,35 @@ impl Compiler<'_, '_> {
         }
         Ok(())
     }
+}
+
+/// The last item of `between`, the items at a gap, that ends a field with no width which begins there too: a new insertion
+/// goes after it, as it goes after a range end or a hyperlink that ends where it is inserted, and before what begins there,
+/// such as a field with a result. `None` when no such field is there, or when the gap is at the end of a field that began
+/// before it, whose end the boundary passes as it settles.
+fn past_empty_fields(p: &ParaView, between: Range<usize>) -> Option<usize> {
+    let mut depth = 0i64;
+    let mut last = None;
+    for i in between {
+        let Some(item) = p.map.items().get(i) else {
+            break;
+        };
+        if !item.vis.in_mode(Mode::Final) {
+            continue;
+        }
+        match item.kind {
+            ItemKind::FieldBegin => depth += 1,
+            ItemKind::FieldEnd => {
+                depth -= 1;
+                if depth < 0 {
+                    break;
+                }
+                if depth == 0 {
+                    last = Some(i);
+                }
+            }
+            _ => {}
+        }
+    }
+    last
 }

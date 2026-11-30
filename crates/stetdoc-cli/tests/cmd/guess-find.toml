@@ -1,0 +1,4 @@
+# find is refused with view --find and lookup, the file and the text in their places.
+bin.name = "stetdoc"
+args = ["find", "60 days", "Supply Agreement.docx"]
+status.code = 2

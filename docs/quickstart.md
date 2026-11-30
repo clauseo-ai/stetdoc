@@ -17,7 +17,7 @@ uv tool install stetdoc
 
 ```console
 $ stetdoc --version
-stetdoc 0.9.4
+stetdoc 0.9.5
 
 ```
 

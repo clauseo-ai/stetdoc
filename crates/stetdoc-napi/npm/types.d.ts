@@ -611,8 +611,8 @@ export type Op = {
   /** Which match of `find` to use, counted from 1. */
   occurrence?: number | null;
   op: "set";
-  /** The properties to set. */
-  props: PropSet[];
+  /** The properties to set. It may be empty or left out when `clear` names what to remove (issue #32). */
+  props?: PropSet[];
   /** The paragraph, table or row. A section is named by `section` instead. */
   ref?: string | null;
   /** The number of the section, as `inspect sections` shows it, from 1. */

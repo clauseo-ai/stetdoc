@@ -7,6 +7,12 @@ All notable changes to stetdoc are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `set` takes an empty or missing `props` when `clear` names what to remove, for every target, so the run properties of a
+  paragraph mark can be emptied: `{"op":"set","ref":"p2","target":"mark","clear":["b"]}`. A following `merge` then keeps
+  the first paragraph's empty mark. See [decision 0026](docs/decisions/0026-a-set-that-only-clears.md) (#32).
+
 ### Fixed
 
 - Removing the last hyperlink that used a relationship removed the relationship even when its `TargetMode` was

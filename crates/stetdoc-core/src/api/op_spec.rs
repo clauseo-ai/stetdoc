@@ -293,7 +293,7 @@ op_specs! {
         one_of: [],
         example: "{\"op\":\"set\",\"ref\":\"p42\",\"props\":[{\"name\":\"jc\",\"val\":\"center\"}]}",
         fields: [
-            ("props", Props, true, "The properties to set, by the names [the list at the end of this reference](#the-names-set-takes) gives for the target. In block text each line is a name, an optional value and `attribute=value` pairs, with no spaces inside a value. A property with children is JSON only.", &[]),
+            ("props", Props, false, "The properties to set, by the names [the list at the end of this reference](#the-names-set-takes) gives for the target. It may be empty or left out when `clear` names what to remove, which is how the run properties of a paragraph mark are emptied: `target: mark` with `clear`. A `set` that names nothing to set or clear is refused. In block text each line is a name, an optional value and `attribute=value` pairs, with no spaces inside a value. A property with children is JSON only.", &[]),
             ("target", Choice, false, "What to set it on. By default from the kind of `ref`.", &["paragraph", "run", "mark", "section", "table", "row", "cell"]),
             ("ref", Ref, false, "The paragraph, table or row. A section is named by `section` instead.", &[]),
             ("section", Number, false, "The number of the section, as `inspect sections` shows it, from 1.", &[]),

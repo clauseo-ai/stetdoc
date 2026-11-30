@@ -246,7 +246,7 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes.
 
 | Field | Kind | Required | Meaning |
 |---|---|---|---|
-| `props` | properties | yes | The properties to set, by the names [the list at the end of this reference](#the-names-set-takes) gives for the target. In block text each line is a name, an optional value and `attribute=value` pairs, with no spaces inside a value. A property with children is JSON only. |
+| `props` | properties | no | The properties to set, by the names [the list at the end of this reference](#the-names-set-takes) gives for the target. It may be empty or left out when `clear` names what to remove, which is how the run properties of a paragraph mark are emptied: `target: mark` with `clear`. A `set` that names nothing to set or clear is refused. In block text each line is a name, an optional value and `attribute=value` pairs, with no spaces inside a value. A property with children is JSON only. |
 | `target` | choice | no | What to set it on. By default from the kind of `ref`. One of `paragraph`, `run`, `mark`, `section`, `table`, `row`, `cell`. |
 | `ref` | ref | no | The paragraph, table or row. A section is named by `section` instead. |
 | `section` | number | no | The number of the section, as `inspect sections` shows it, from 1. |

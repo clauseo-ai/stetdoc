@@ -176,6 +176,18 @@ fn operation(op: &Op, limits: &Limits) -> Result<u64, StetError> {
             "`set` names its target with `ref`, or with `section` for a section.",
         ));
     }
+    // `props` may be empty or left out when `clear` names what to remove (decision 0026), but not both.
+    let listed = |key: &str| {
+        object
+            .get(key)
+            .and_then(Value::as_array)
+            .is_some_and(|a| !a.is_empty())
+    };
+    if name == "set" && !listed("props") && !listed("clear") {
+        return Err(invalid(
+            "`set` names no property to set or clear: give `props`, `clear`, or both.",
+        ));
+    }
     if matches!(name, "accept" | "reject")
         && object
             .get("ids")
@@ -257,9 +269,7 @@ fn field_ok(op: &str, field: &FieldSpec, value: &Value, limits: &Limits) -> Resu
             Ok(bytes)
         }
         (FieldKind::Props, Value::Array(items)) => {
-            if items.is_empty() {
-                return Err(invalid("`props` of `set` is empty."));
-            }
+            // An empty list is a `set` that only clears; one that names nothing at all is refused below.
             let mut bytes = 0;
             for item in items {
                 bytes += prop(item, 0, limits)?;

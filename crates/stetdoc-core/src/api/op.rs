@@ -238,7 +238,8 @@ pub struct PropSet {
 payload_within! {
     /// Sets any schema property of a paragraph, run, paragraph mark, section, table, row or cell.
     SetOp {
-        /// The properties to set.
+        /// The properties to set. It may be empty or left out when `clear` names what to remove (issue #32).
+        #[serde(default)]
         props: Vec<PropSet>,
         ; opt
         /// What to set it on: `paragraph`, `run`, `mark`, `section`, `table`, `row` or `cell`. By default from the kind of `ref`.

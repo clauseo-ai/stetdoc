@@ -218,7 +218,8 @@ and not as a `#[serde(flatten)]` struct, because serde cannot refuse an unknown 
 Notes on the table:
 
 - **`set` is the generic setter.** `props` is a list of `{ name, val, attrs, children }`, a property element by its local name
-  (`spacing`, `jc`, `ind`; a `w:` prefix is accepted). `target` defaults from the ref: `p` is a paragraph (a run when a
+  (`spacing`, `jc`, `ind`; a `w:` prefix is accepted). It may be empty or left out when `clear` names what to remove, which is
+  how a paragraph mark's run properties are emptied ([decision 0026](../decisions/0026-a-set-that-only-clears.md)). `target` defaults from the ref: `p` is a paragraph (a run when a
   range is given), `t` a table, `r` a row (a cell when `cell` is given, 1-based). `target: "section"` takes `section: 3`, the
   number `inspect sections` shows. The values take human units (2.7). **No property operation writes or removes revision markup**: a
   name in `props`, in their children or in `clear` that is `ins`, `del`, `moveFrom`, `moveTo`, a move range, a `*PrChange`, `tblGridChange`,

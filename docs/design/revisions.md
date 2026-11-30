@@ -555,7 +555,7 @@ Both touch the paragraph. The ids are minted by the caller from `Tx::next_annota
 
 | Code | When |
 |---|---|
-| `readonly_region` | text or property edit in a deleted block; a range that cuts into a field, or a gap strictly inside a field result, or a delete, merge or split at a paragraph that begins or ends a field that spans paragraphs; text in a locked, data-bound or placeholder content control; a property edit on a container that holds another author's pending `*PrChange`; `merge_blocks` where either paragraph carries a section break, or where either holds another author's pending `pPrChange`; a tracked `insert_block(R, After)` where R ends both its container and a section; `split_block` inside an inline content control or a `w:fldSimple`; a tracked deletion of a range that holds a `w:fldSimple` with no content; `delete_block` on a row that another revision already deletes |
+| `readonly_region` | text or property edit in a deleted block; a range that cuts into a field, or a gap strictly inside a field result, or a delete, merge or split at a paragraph that begins or ends a field that spans paragraphs; text in a locked, data-bound or placeholder content control; a property edit on a container that holds another author's pending `*PrChange`; `merge_blocks` where either paragraph carries a section break, or where either holds another author's pending `pPrChange`; a tracked `insert_block(R, After)` where R ends both its container and a section; `split_block` inside an inline content control or a `w:fldSimple`; `delete_block` on a row that another revision already deletes |
 | `cross_block` | `merge_blocks` of two blocks that are not neighbouring paragraphs of one container (neighbouring in `Final`: only deleted blocks may lie between them); a table range for a paragraph primitive |
 | `invalid_payload` | an offset outside the text or inside an atom or surrogate pair, a character that cannot be written, an empty or over-long author, a date that is not a real ISO 8601 date and time, a `PropEdit` that cannot be placed |
 | `unsupported` | an edit whose target is inside a text box (the text boxes of `Story::text_boxes` have no refs, so `ops` refuses before the compiler), and a primitive that is not built in 1.0 |
@@ -1113,7 +1113,10 @@ and `end`, with `delInstrText` and `delText`. It writes an inserted field as `in
   deleted inside it. With two changes, rejecting one would take a marker and leave the other's text without a field,
   while the source keeps the field; Word's Accept All may leave an empty field there, a known gap. An insertion that holds only deletions
   (another author's text that this call deleted) is in neither mode, so a result made of deleted text and such insertions
-  is deleted whole, and the field is written as a complex field.
+  is deleted whole, and the field is written as a complex field. A `w:fldSimple` with no text (none at all, or only empty
+  runs and range markers) has no width, and a deletion that holds it has no character of it to mark, so
+  `simple_unfold::unfold_blank_simple_fields` first moves its content into a `w:del` of the call, as `w:delText`, and then
+  writes the field around it the same way: begin, code, separate, the empty runs, end (issue #46).
 
   The first build (issue #24) kept the element, `w:fldSimple > w:del > w:r > w:delText`, so that rejecting gave the
   source back byte for byte. Word for Mac 16.114 does not read that as a deleted field: its Accept All removed the text

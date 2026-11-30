@@ -62,3 +62,17 @@ error[stale_ref]: This batch was written for another document (namespace 5737b77
 next: If this file was rewritten since that view or receipt, by an edit that wrote it or by someone else, its refs are new: view it again, then rewrite the batch from what it shows.
 
 ```
+
+`--scope` holds the batch to the blocks it names, and refuses the whole batch with `scope_violation` if anything else would
+change. A ref covers its block and every block inside it, so a table's ref covers its rows and the paragraphs in their
+cells, and a range such as `p40..p60` covers every block between its ends. A block the batch creates has no ref yet and is
+covered by the block it was made next to. A `row` operation adds or removes a row of its table, so the scope must name the
+table's ref (`t3`), not only the row's. The guard counts only the blocks whose XML changes: a block an operation reaches and
+leaves as it was, such as the paragraph after one whose deletion an `accept` takes, is not outside the scope. An `accept` or
+`reject` by `all` or by author in the same batch takes the revisions in the scope's blocks and every revision that the
+batch's own operations made, on the blocks they created too, and leaves the rest. The body's last section properties name
+no paragraph, so a batch that changes them runs without a scope.
+
+The same input, batch, author and date give the same bytes. Two routes to the same result, such as one batch and the same
+operations in two, are not promised to be byte-identical: one may write an empty paragraph as `<w:p/>` and the other as
+`<w:p></w:p>`. Compare two results by their text and structure, not by their bytes.

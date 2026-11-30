@@ -156,7 +156,10 @@ definitions it removed from terms still in use, compared by block over Final tex
 moved reference's old and new target in `Receipt.ref_drift`.
 
 **Determinism.** The same inputs (bytes, edits, stamps, options) always give
-byte-identical `save`, `export` and `compare` output. New identifiers come from
+byte-identical `save`, `export` and `compare` output. Two routes to the same result,
+such as one batch and the same operations in two, are not promised to be
+byte-identical: one may write an empty element as `<w:p/>` and the other as
+`<w:p></w:p>`. New identifiers come from
 inputs, never from a clock or random number generator:
 - Revision and comment `w:id`: the highest existing id plus one.
 - New `w14:paraId` and `w16cid` durable ids: a hash of the namespace,

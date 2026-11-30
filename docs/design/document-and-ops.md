@@ -42,8 +42,9 @@ compiler before the code existed, and section 11 lists where the code differs fr
    as it was. **A dry run is the same path** and drops the state it committed instead of installing it, so its receipt is
    the real one apart from `dry_run`, the base (the current one) and the refs of new blocks, which a dry run never issues.
 6. **The scope guard compares what the batch touched, what each operation targeted and which parts it changed with the
-   scope** (3.3). `accept` and `reject` by `all` or by author are narrowed to the revisions in the scope's blocks, an id outside
-   it is `scope_violation`, and a changed part that no operation declared (`styles.xml`, `numbering.xml`, the body's last
+   scope** (3.3). `accept` and `reject` by `all` or by author are narrowed to the revisions in the scope's blocks and the
+   revisions the batch's earlier operations made in the blocks they created or own, an id outside them is `scope_violation`,
+   a touched block whose XML is the base's is not counted, and a changed part that no operation declared (`styles.xml`, `numbering.xml`, the body's last
    section) is refused. The comments story is ignored for touches, containment follows the block tree, a scope may name a
    range of refs, and the last section of the body, which belongs to no paragraph, cannot be edited under a scope.
 7. **The receipt is data with a rendering** (4). It carries one result for each operation, the revisions the batch wrote
@@ -530,7 +531,9 @@ the scope is a promise to the person who gave it.
   operation recorded in `OpApplied::targets`: the block of a `replace`, the anchor of an `insert` (a paragraph inserted before another
   touches nothing in the anchor, shape X, so the touch list alone would miss it), both blocks of a merge, the blocks of a range `delete`, the
   anchor blocks of a comment, the paragraph that holds the reference of a `delete-note`, and the block of every `set`. A new block has no
-  ref and cannot be named in a scope, so it is covered by the anchor it was created next to. **Targets are never filtered by story.** The
+  ref and cannot be named in a scope, so it is covered by the anchor it was created next to. **A touched block whose XML is, element
+  for element, the base's is not counted** (`ops/scope.rs` `same_as_base`, issue #29): a resolver may touch the paragraph after one
+  whose deleted mark an `accept` takes and leave it as it was. **Targets are never filtered by story.** The
   comments story is ignored for touches, and by the second pass, because `comments` creates and rewrites its own paragraphs and no scope can name them (`comments-and-notes` 8).
 - **Containment follows the block tree.** A block is in scope when it or an enclosing block is named. An enclosing block is read from
   `BlockEntry::parent`, so a scope that names `t3` covers its rows and the paragraphs in their cells, and one that names `r17` covers the
@@ -553,6 +556,10 @@ the scope is a promise to the person who gave it.
 - **`accept` and `reject` are narrowed.** Resolving can change `styles.xml`, `numbering.xml` and the body's section properties, none of
   which a scope can name, so `Selector::All` and `Selector::Author` are not passed to `resolve` under a scope. `ops` calls `changes()` over the
   scope's blocks (one call for each cluster), keeps the changes of the author when one was named, and passes their ids as `Selector::Ids`.
+  **The batch's own blocks count too** (issue #29): the operations before the review were admitted by the scope, so `changes()` also runs
+  over the blocks they created or own (`Applied::new_blocks` and `OpApplied::owned`), and keeps the changes there whose ids this
+  transaction minted. An `accept` after an `insert` takes the revisions on the new paragraphs and rows, and leaves a revision that was
+  there before outside the scope.
   **A change with an element in the body's own `w:sectPr` is left out**, though `revisions` gives it to the last block of the body, and an id that names it is
   `scope_violation` with the message that the last section's properties name no paragraph. An id that is not among them is `scope_violation` ("revision #9 is not in the scope (p40..p60), or does not exist"). A change that
   reaches out of the scope (a move whose other end is outside, a deletion that spans the edge) is taken whole by the resolver, touches a block

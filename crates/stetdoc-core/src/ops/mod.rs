@@ -187,6 +187,13 @@ fn run_review(
     first: usize,
     applied: &mut Applied,
 ) -> Result<(), StetError> {
+    // The blocks the batch's operations created or own so far: a scope admitted those operations, so the changes they made
+    // there are the scope's to resolve (issue #29).
+    let made: std::collections::HashSet<crate::wordml::BlockKey> = applied
+        .new_blocks()
+        .into_iter()
+        .chain(applied.ops.iter().flat_map(|o| o.owned.iter().cloned()))
+        .collect();
     let mut steps = Vec::new();
     for (k, op) in ops.iter().enumerate() {
         let (review, action) = match op {
@@ -194,7 +201,7 @@ fn run_review(
             Op::Reject(r) => (r, Action::Reject),
             _ => continue,
         };
-        steps.push(review::step(tx, cx, review, action).map_err(|e| at(e, first + k))?);
+        steps.push(review::step(tx, cx, review, action, &made).map_err(|e| at(e, first + k))?);
     }
     let resolutions = resolve(tx, index, &steps).map_err(|e| at(e, first))?;
     for (k, (op, resolution)) in ops.iter().zip(resolutions).enumerate() {

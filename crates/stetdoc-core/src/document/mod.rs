@@ -286,6 +286,8 @@ mod tests_scale;
 #[cfg(test)]
 mod tests_scope_frame;
 #[cfg(test)]
+mod tests_scope_review;
+#[cfg(test)]
 mod tests_tamper;
 #[cfg(test)]
 mod tests_view_repeating;

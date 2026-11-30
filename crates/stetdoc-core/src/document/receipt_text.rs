@@ -128,11 +128,19 @@ fn summary(op: &OpResult, comment: Option<String>, dry_run: bool, r: &Receipt) -
     for r in &op.removed_own {
         parts.push(format!("removed your own pending {}", r.kind));
     }
+    // Only a later `accept` or `reject` that resolved something can have taken this operation's revisions (issue #29).
+    let resolved_later = r.operations.iter().any(|o| {
+        o.index > op.index
+            && o.resolution
+                .as_ref()
+                .is_some_and(|res| !res.resolved.is_empty())
+    });
     let said = if parts.is_empty() {
-        match (op.changed, tracked) {
-            (false, _) => "no change".to_string(),
-            (true, false) => "applied directly".to_string(),
-            (true, true) => "its revisions were resolved by a later operation".to_string(),
+        match (op.changed, tracked, resolved_later) {
+            (false, ..) => "no change".to_string(),
+            (true, false, _) => "applied directly".to_string(),
+            (true, true, true) => "its revisions were resolved by a later operation".to_string(),
+            (true, true, false) => "changed the document and wrote no revision".to_string(),
         }
     } else {
         parts.join(", ")

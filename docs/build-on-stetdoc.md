@@ -139,7 +139,9 @@ package.
 2. **Apply your own rules to the operations.** Refuse an operation by its kind (`op`), by the blocks it names, or by
    what it writes. stetdoc never needs to know these rules.
 3. **Bound what the batch may touch.** `--scope p12,p40..p60` makes stetdoc refuse the whole batch, with
-   `scope_violation`, if anything outside those blocks would change.
+   `scope_violation`, if anything outside those blocks would change. A `row` operation needs the table's ref in the
+   scope, and an `accept` in the batch takes the revisions in the scope and those the batch made itself
+   ([`stetdoc edit`](reference/cli.md#stetdoc-edit) has the rules).
 4. **Dry-run it.** `edit --dry-run --json` validates and applies the batch in memory and returns the receipt, and writes
    nothing. The receipt lists, for each operation (`operations[i]`), the blocks it changed and the revisions it made,
    plus the batch's `warnings`: a cross-reference that now names another clause (`ref_retargeted`, `ref_unresolved`),

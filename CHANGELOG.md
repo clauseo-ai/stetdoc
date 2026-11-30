@@ -30,6 +30,14 @@ All notable changes to stetdoc are recorded here. The format follows
   `w14:paraId`. The operations reference now says what a new `paraId` guarantees: it is unique across every story part
   and the comment extension parts, it lies in 1 to 0x7FFFFFFF, it can equal an id deleted in an earlier version, and its
   seed is the bytes of the whole package (#30).
+- Under `--scope`, an `accept` or `reject` by `all` or by author after an `insert` in the same batch took nothing from
+  the paragraphs and rows the insert created, so their revisions stayed and the call exited 0. It now takes every
+  revision the batch's admitted operations made, on the blocks they created too. The guard now counts only the blocks
+  whose XML changes, so deleting `p2` and accepting it under `--scope p2` is no longer refused for `p3`, which the
+  accept leaves as it was. The receipt says "its revisions were resolved by a later operation" only when a later
+  operation resolved some, and otherwise "changed the document and wrote no revision". The `edit` reference now says
+  that a `row` operation needs the table's ref in the scope, and that two routes to the same result are not promised to
+  be byte-identical (#29).
 
 ## [0.9.5] - 2026-11-30
 

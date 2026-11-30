@@ -228,28 +228,20 @@ fn an_author_with_no_revision_is_still_not_found_and_the_message_lists_the_batch
 }
 
 #[test]
-fn a_scope_narrows_accept_in_the_batch_as_before() {
-    // Issue 29's case: deleting p2 and accepting under `--scope p2` is refused, and `p2..p3` lets it through. By author the
-    // same now holds.
+fn a_scope_lets_an_accept_of_the_batchs_own_deletion_through() {
+    // Issue 29's case: deleting p2 and accepting under `--scope p2` leaves p3's XML as it was, so the guard does not count p3
+    // (0.9.5 refused it as outside the scope). `p2..p3` lets it through as well. By author the same holds.
     for accept in [
         r#"{"op":"accept","all":true}"#,
         r#"{"op":"accept","author":"Clauseo"}"#,
     ] {
         let ops = format!(r#"{{"op":"delete","ref":"p2"}},{accept}"#);
-        let mut doc = rich();
-        let b = batch(&doc, &ops);
-        let e = doc
-            .edit(Edit::ops(b, stamp()).scope(vec!["p2".to_string()]))
-            .unwrap_err();
-        assert_eq!(
-            e.code(),
-            ErrorCode::ScopeViolation,
-            "{accept}: {}",
-            e.message()
-        );
-        let b = batch(&doc, &ops);
-        doc.edit(Edit::ops(b, stamp()).scope(vec!["p2..p3".to_string()]))
-            .unwrap();
-        assert!(pending_authors(&doc).is_empty(), "{accept}");
+        for scope in ["p2", "p2..p3"] {
+            let mut doc = rich();
+            let b = batch(&doc, &ops);
+            doc.edit(Edit::ops(b, stamp()).scope(vec![scope.to_string()]))
+                .unwrap();
+            assert!(pending_authors(&doc).is_empty(), "{accept} {scope}");
+        }
     }
 }

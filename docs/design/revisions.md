@@ -717,7 +717,8 @@ stetdoc writes the same shapes and chooses by position:
   `w:altChunk`, then a table or a content control), so the new paragraph never lands inside a range that R
   stood outside of, and R keeps its `w:pPr` byte for byte (issue 18). **After a paragraph that carries a section break** the
   shape is that X even when a paragraph follows, because Y would move the break onto the new paragraph and the section would
-  end one paragraph later; the X is a copy of the next paragraph, its twin, so it needs no `pPrChange`. Where Y is refused because
+  end one paragraph later; the X is a copy of the next paragraph, its twin, whose base properties it changes to R's with an
+  alignment `pPrChange`, so it looks like R as an untracked insertion does (issue 43). Where Y is refused because
   R's mark holds a pending revision (inserted, deleted or moved) or because the edit needs a `pPrChange` where another
   author's is pending, the X is the same copy of the next paragraph. Two `ins` cannot be on one mark, and a pending deleted mark is left alone. **At the end of a container where Y
   cannot go** (R's mark is deleted or moved, or the edit needs a `pPrChange` where another author's is pending) the insertion
@@ -752,8 +753,10 @@ author's revision written under a new id.
 
 **X in detail.** The new paragraph stands before its **twin**, the paragraph that rejecting its mark joins it
 into (the paragraph after it). Its `w:pPr` is a copy of the twin's by the copy rule, with our `ins` first in the
-mark's `w:rPr`, and its text is in one `w:ins`. After a paragraph that ends a section it is therefore a paragraph of the
-next section, as the twin is, and needs no change of properties. When `NewParagraph::props` makes it differ from the twin,
+mark's `w:rPr`, and its text is in one `w:ins`. After a paragraph R that ends a section it then takes R's base properties,
+the section break aside, as a change of properties from the twin's (`Compiler::take_base`, issue 43): accepting leaves
+R's, as an untracked insertion and a Y have them, and rejecting gives the twin's. The mark's run properties stay the
+twin's. When `NewParagraph::props` makes it differ from the twin,
 the edit is applied and the paragraph gets a `pPrChange` whose snapshot is the twin's base properties, so that rejecting
 gives the twin's properties whichever answer 3.2.4 turns out to have. With **no twin** (X after the last paragraph, `RP039`)
 there is nothing to join into, the paragraph is copied from R, and edits are applied with no `pPrChange`. That is now
@@ -2051,7 +2054,7 @@ These ten decisions settled the questions of the first version of this design. E
 | # | Decision | Applied in |
 |---|---|---|
 | 1 | A merge of paragraphs whose properties differ writes the alignment `pPrChange` | 3.2.3, 3.2.4 |
-| 2 | Insert-after uses Word's Enter shape (Y), insert-before the self-contained shape (X). **Revised (issue 18): Y keeps the anchor's children, empty ones included, and never goes after a paragraph that carries a section break; there, and wherever else Y is refused, the X is a copy of the next paragraph, so it starts the next section and needs no change of properties. X goes directly after the anchor, before any markup that follows, and copies the anchor when no paragraph follows. Two limits of Y remain: the anchor's copy is in schema order (a copy in another order would be a new `schema_non_canonical_order` finding), and accepting or rejecting the mark drops an empty `w:pPr` or mark `w:rPr` the anchor had (the resolver cannot tell it from one the mark emptied, and the join drops empty ones, 6.2)** | 3.2.1. Position decides: Y when a paragraph follows, the mark is clean and the anchor ends no section, or when nothing follows in the container; X otherwise (`RP039`) |
+| 2 | Insert-after uses Word's Enter shape (Y), insert-before the self-contained shape (X). **Revised (issue 18): Y keeps the anchor's children, empty ones included, and never goes after a paragraph that carries a section break; there, and wherever else Y is refused, the X is a copy of the next paragraph, so it starts the next section, and after a section break it takes the anchor's base properties as an alignment `pPrChange` from the next paragraph's (issue 43). X goes directly after the anchor, before any markup that follows, and copies the anchor when no paragraph follows. Two limits of Y remain: the anchor's copy is in schema order (a copy in another order would be a new `schema_non_canonical_order` finding), and accepting or rejecting the mark drops an empty `w:pPr` or mark `w:rPr` the anchor had (the resolver cannot tell it from one the mark emptied, and the join drops empty ones, 6.2)** | 3.2.1. Position decides: Y when a paragraph follows, the mark is clean and the anchor ends no section, or when nothing follows in the container; X otherwise (`RP039`) |
 | 3 | Deleting your own pending insertion removes it outright, and the receipt says what was removed | 4.1, `Effect::removed_own` and `swallowed` |
 | 4 | Formatting under another author's pending `*PrChange` is `readonly_region`. **Extended in review: untracked mode does not rewrite or hide another author's pending change either**, for text and properties alike: `readonly_region`, with a message saying to accept or reject that change first. Untracked still means the author's own changes go untracked | 4.3, 4.5, 5.5, `foreign.rs` |
 | 5 | `w:date` is the wall-clock time of the date the caller gives, with seconds and `Z`: Word's local time labelled `Z`. A UTC caller gets UTC. The CLI defaults to local time and the receipt records the date written. No `dateUtc` in 1.0 | 5.3, `RevStamp`. `FIDELITY.md` and checklist C4 |

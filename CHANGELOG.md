@@ -40,6 +40,11 @@ All notable changes to stetdoc are recorded here. The format follows
   format, of its paragraph, or a tracked deletion of its row went through, and Word overwrites such an edit from the
   custom XML part on open. Both bindings are now read-only alike: `view` marks the control `bound` and counts its
   paragraphs as read-only, and those edits are refused with `readonly_region` (#47).
+- A tracked `insert` with `place: after` on a paragraph that ends a section, when a paragraph follows it, gave the new
+  paragraph the following paragraph's properties, such as its alignment, where an untracked insert, and a tracked one
+  after any other paragraph, gives it the anchor's. The new paragraph now takes the anchor's properties, the section
+  break aside, written as a tracked change of paragraph properties from the following paragraph's, so Reject All still
+  gives back the document as it was. Word shows that change as a formatting change on the new paragraph (#43).
 
 ## [0.9.4] - 2026-11-18
 

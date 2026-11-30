@@ -10,7 +10,7 @@
 //! that a table, a content control or the like follows, or cut off before a paragraph's text): a new paragraph with an
 //! inserted mark and all its content inserted, directly next to its anchor and before any markup that follows it. It has
 //! a **twin**, the paragraph after it, which rejecting its mark joins it into, and its properties are a copy of the
-//! twin's, so it needs no change of properties. With no paragraph after it, they are a copy of its anchor's.
+//! twin's, changed to the anchor's by a tracked change after a section's end (#43). With no twin, they are the anchor's.
 //!
 //! Untracked, a new paragraph has no marks of ours.
 
@@ -300,8 +300,8 @@ impl Compiler<'_, '_> {
                 after: None,
             },
             // Directly after the anchor, before any markup that follows it, so the anchor keeps its properties, section
-            // break included. Tracked, a paragraph that follows is the twin and the model, so the new paragraph needs no
-            // change of properties and starts the next section as it does; with none, the anchor is the model.
+            // break included. Tracked, a paragraph that follows is the twin and the model, and after a section's end the new
+            // paragraph takes the anchor's base properties as a change from the twin's (`take_base`); with no twin, the anchor is the model.
             (tracked, Place::After) => Shape::X {
                 twin: if tracked { next_para } else { None },
                 // Untracked there is no twin to join into, and the new paragraph follows the anchor.
@@ -477,6 +477,7 @@ impl Compiler<'_, '_> {
             };
             insert(tree, parent, at, n)?;
         }
+        self.take_base(part, n, twin, after)?;
         if self.tracked() {
             self.add_mark_revision(part, n, "ins")?;
         }

@@ -224,6 +224,8 @@ mod tests_edit_foreign;
 #[cfg(test)]
 mod tests_edit_insert_after;
 #[cfg(test)]
+mod tests_edit_insert_after_props;
+#[cfg(test)]
 mod tests_edit_last_mark;
 #[cfg(test)]
 mod tests_edit_last_mark_matrix;

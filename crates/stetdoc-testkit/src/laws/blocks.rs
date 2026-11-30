@@ -15,7 +15,8 @@
 //! through `to`), the
 //! block after a merge's paragraph, the blocks after an insertion's paragraph whose mark is gone up to the one it joins on
 //! to, the paragraph with text before the body's last paragraph when a tracked `delete` removes
-//! it (its mark is the one that goes), and the table that holds a named paragraph or row. A merge's paragraph after is the next
+//! it (its mark is the one that goes, past empty paragraphs whose marks are already deleted, by an earlier batch or by a
+//! tracked merge of this one), and the table that holds a named paragraph or row. A merge's paragraph after is the next
 //! one the operations before it left: a deleted paragraph, an earlier merge's second and, untracked, a table whose last row a
 //! `row` operation deleted are passed over. An `accept` or `reject` touches every block with revision markup, an operation
 //! on an existing comment every block with that comment's markers, a `delete-note` every block with a note reference, and a
@@ -191,13 +192,18 @@ fn touched(facts: &Facts, g: &Generated) -> Touched {
     // A ref that names a top-level block itself (not a paragraph of a table's cell).
     let is_top = |r: Option<&str>| r.is_some_and(|r| facts.top.iter().any(|t| t == r));
     let mut gone: BTreeSet<String> = BTreeSet::new();
+    // The paragraphs whose marks a tracked merge of this batch deleted: the first paragraph of each merge.
+    let mut merged: BTreeSet<String> = BTreeSet::new();
     // The rows that `row` operations deleted so far, for the table that loses its last row.
     let mut rows_gone: BTreeSet<String> = BTreeSet::new();
     let mut t = Touched::default();
     // Tracked, the body's last paragraph keeps its mark and the paragraph before it loses its own (revisions.md 3.2.2): when a
     // whole delete of the blocks `from..=to` reaches the end of the body, the block before them is touched, past the ones
     // earlier operations removed.
-    let before_last = |t: &mut Touched, gone: &BTreeSet<String>, from: usize, to: usize| {
+    let before_last = |t: &mut Touched,
+                       (gone, merged): (&BTreeSet<String>, &BTreeSet<String>),
+                       from: usize,
+                       to: usize| {
         let last = facts.top.iter().skip(to + 1).all(|r| gone.contains(r));
         if g.tracked && last {
             let before = facts.top.get(..from).unwrap_or_default();
@@ -210,12 +216,15 @@ fn touched(facts: &Facts, g: &Generated) -> Touched {
                     .any(|p| p.r == *r && p.story == "body" && !p.text.is_empty())
             };
             // A paragraph that an earlier batch emptied and whose mark it deleted already joins on to the next one, so the
-            // paragraph before it takes its place (revisions.md 3.2.2).
+            // paragraph before it takes its place (revisions.md 3.2.2). So does an empty paragraph whose mark a tracked merge
+            // earlier in this batch deleted.
             let emptied = |r: &String| {
-                facts
-                    .paras
-                    .iter()
-                    .any(|p| p.r == *r && p.story == "body" && p.mark_gone && p.text.is_empty())
+                facts.paras.iter().any(|p| {
+                    p.r == *r
+                        && p.story == "body"
+                        && (p.mark_gone || merged.contains(r))
+                        && p.text.is_empty()
+                })
             };
             if let Some(prev) = before
                 .iter()
@@ -282,20 +291,25 @@ fn touched(facts: &Facts, g: &Generated) -> Touched {
                         let ends = at("end").is_none() || at("end") == to_len;
                         let starts = at("start").is_none_or(|s| s == 0);
                         if whole || ends && starts && v.get("find").is_none() {
-                            before_last(&mut t, &gone, a.min(b), a.max(b));
+                            before_last(&mut t, (&gone, &merged), a.min(b), a.max(b));
                         }
                         for r in facts.top.get(a.min(b)..=a.max(b)).into_iter().flatten() {
                             gone.insert(r.clone());
                         }
                     }
                     (Some(at), None) if whole && is_top(v.get("ref").and_then(Value::as_str)) => {
-                        before_last(&mut t, &gone, at, at);
+                        before_last(&mut t, (&gone, &merged), at, at);
                         gone.extend(first.clone());
                     }
                     _ => {}
                 }
             }
-            "merge" => gone.extend(second.clone()),
+            "merge" => {
+                gone.extend(second.clone());
+                if g.tracked {
+                    merged.extend(first.clone());
+                }
+            }
             // Untracked, a table that loses its last row is removed (revisions.md 3.2.3: a merge then joins the paragraphs on
             // either side of where it was).
             "row" if !g.tracked && v.get("action").and_then(Value::as_str) == Some("delete") => {

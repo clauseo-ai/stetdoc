@@ -432,3 +432,41 @@ fn an_insertion_before_a_deleted_middle_paragraph_stays_beside_it() {
         )
     );
 }
+
+#[test]
+fn the_last_paragraph_after_an_empty_one_this_batch_merged_into_it_takes_the_mark_before_them() {
+    // Field sample - ADDRESSBLOCK.docx, seed 7710703931059826528: the merge of the empty p3 into the last paragraph p4
+    // deletes p3's mark, so deleting p4 deletes what p3 and p4 are in Final, and the mark that goes is p2's, as when an
+    // earlier batch had merged them. Accepting leaves A and B, and the Final view says so before it.
+    let source = format!(
+        "{}{}<w:p/>{}",
+        para("A", CENTRED),
+        para("B", ""),
+        para("C", "")
+    );
+    let want = format!("{}{}", para("A", CENTRED), para("B", ""));
+    let ops = r#"{"op":"merge","ref":"p3"},{"op":"delete","ref":"p4"}"#;
+    let mut doc = open(&source);
+    edit(&mut doc, ops);
+    let shown = final_view(&doc);
+    assert!(
+        shown.contains("\np1 A\np2 B\n") && !shown.contains("\np3") && !shown.contains("\np4"),
+        "{shown}"
+    );
+    assert!(
+        body(&doc).contains(r#"<w:p><w:pPr><w:rPr><w:del "#),
+        "p2's mark goes: {}",
+        body(&doc)
+    );
+    assert_eq!(accepted(&source, ops), want);
+    let mut apart = open(&source);
+    edit(&mut apart, r#"{"op":"merge","ref":"p3"}"#);
+    edit(&mut apart, r#"{"op":"delete","ref":"p4"}"#);
+    edit(&mut apart, r#"{"op":"accept","all":true}"#);
+    assert_eq!(body(&apart), want);
+    let mut back = open(&source);
+    let before = body(&back);
+    edit(&mut back, ops);
+    edit(&mut back, r#"{"op":"reject","all":true}"#);
+    assert_eq!(body(&back), before);
+}

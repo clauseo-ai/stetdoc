@@ -48,7 +48,7 @@ A stanza starts with `@name`. A field is `key: value` on one line, or `key: <<TA
 | [`replace`](#replace) | Replaces a text range, or the whole paragraph, with new text. The difference is made word by word. | yes | yes |
 | [`insert`](#insert) | Inserts new paragraphs before or after a paragraph or a table, in order. | yes | yes |
 | [`delete`](#delete) | Deletes a whole paragraph or table, a text range, or the blocks from one paragraph through another. | yes | yes |
-| [`split`](#split) | Cuts a paragraph in two, at an offset or before or after some text. The paragraph keeps its ref and its `w14:paraId` with its text: it keeps the text before the cut, and a new paragraph after it takes the text after the cut. At offset 0 nothing comes before the cut, so the new paragraph is the empty one, before the paragraph, which keeps all of its text. At the end the new paragraph after it is empty. | yes | yes |
+| [`split`](#split) | Cuts a paragraph in two, at an offset or before or after some text. | yes | yes |
 | [`merge`](#merge) | Joins a paragraph and the one after it. | yes | yes |
 | [`format`](#format) | Changes the formatting of the runs in a range, or of the whole paragraph. | yes | yes |
 | [`paragraph`](#paragraph) | Changes the formatting of a paragraph. Values take units such as 0.5in, 6pt and 1.5cm. | yes | yes |
@@ -122,13 +122,13 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes.
 
 ## `split`
 
-Cuts a paragraph in two, at an offset or before or after some text. The paragraph keeps its ref and its `w14:paraId` with its text: it keeps the text before the cut, and a new paragraph after it takes the text after the cut. At offset 0 nothing comes before the cut, so the new paragraph is the empty one, before the paragraph, which keeps all of its text. At the end the new paragraph after it is empty.
+Cuts a paragraph in two, at an offset or before or after some text.
 
 Tracked as revisions: yes. Reversible by rejecting what it wrote: yes. Give exactly one of `at`, `before`, `after`.
 
 | Field | Kind | Required | Meaning |
 |---|---|---|---|
-| `ref` | ref | yes | The paragraph. |
+| `ref` | ref | yes | The paragraph. It keeps its ref and its `w14:paraId` with its text: it keeps the text before the cut, and a new paragraph after it takes the text after the cut. At offset 0 nothing comes before the cut, so the new paragraph is the empty one, before the paragraph, which keeps all of its text. At the end the new paragraph after it is empty. |
 | `at` | number | no | The offset of the cut in the Final text. |
 | `before` | text | no | Cut just before this text, which must match once. A newline matches a line break. |
 | `after` | text | no | Cut just after this text, which must match once. A newline matches a line break. |

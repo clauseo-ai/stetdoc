@@ -187,13 +187,13 @@ op_specs! {
     }
     Split {
         name: "split",
-        summary: "Cuts a paragraph in two, at an offset or before or after some text. The paragraph keeps its ref and its `w14:paraId` with its text: it keeps the text before the cut, and a new paragraph after it takes the text after the cut. At offset 0 nothing comes before the cut, so the new paragraph is the empty one, before the paragraph, which keeps all of its text. At the end the new paragraph after it is empty.",
+        summary: "Cuts a paragraph in two, at an offset or before or after some text.",
         trackable: true,
         reversible: true,
         one_of: ["at", "before", "after"],
         example: "{\"op\":\"split\",\"ref\":\"p42\",\"before\":\"Notwithstanding\"}",
         fields: [
-            ("ref", Ref, true, "The paragraph.", &[]),
+            ("ref", Ref, true, "The paragraph. It keeps its ref and its `w14:paraId` with its text: it keeps the text before the cut, and a new paragraph after it takes the text after the cut. At offset 0 nothing comes before the cut, so the new paragraph is the empty one, before the paragraph, which keeps all of its text. At the end the new paragraph after it is empty.", &[]),
             ("at", Number, false, "The offset of the cut in the Final text.", &[]),
             ("before", Text, false, "Cut just before this text, which must match once. A newline matches a line break.", &[]),
             ("after", Text, false, "Cut just after this text, which must match once. A newline matches a line break.", &[]),

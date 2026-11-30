@@ -7,13 +7,13 @@
 //! properties are the body's own `w:sectPr`, which no paragraph holds, so under a scope `set` on it is `scope_violation`.
 
 use super::context::{Context, Done, SideEffect};
+use super::names::Refs;
 use super::props_typed;
 use super::target::{self, Within, warning};
 use super::units;
 use crate::api::error::{ErrorCode, StetError};
 use crate::api::op::{FormatOp, ListOp, ParagraphOp, PropSet, SetOp, StyleOp};
 use crate::api::view::WarningCode;
-use crate::refs::BaseToken;
 use crate::revisions::compiler::Compiler;
 use crate::revisions::types::{PropEdit, PropElement, PropTarget};
 use crate::state::Tx;
@@ -247,7 +247,7 @@ fn section(tx: &Tx<'_>, n: u32) -> Result<(Option<BlockKey>, std::sync::Arc<str>
 pub(super) fn set(
     c: &mut Compiler<'_, '_>,
     cx: &Context<'_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &SetOp,
 ) -> Result<Done, StetError> {
     let within = Within {
@@ -386,7 +386,7 @@ fn body_key(tx: &Tx<'_>, part: &std::sync::Arc<str>) -> Result<BlockKey, StetErr
 pub(super) fn format(
     c: &mut Compiler<'_, '_>,
     cx: &Context<'_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &FormatOp,
 ) -> Result<Done, StetError> {
     let key = target::block(c.tx(), base, &op.r#ref)?;
@@ -410,7 +410,7 @@ pub(super) fn format(
 /// `paragraph`: paragraph formatting.
 pub(super) fn paragraph(
     c: &mut Compiler<'_, '_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &ParagraphOp,
 ) -> Result<Done, StetError> {
     let key = target::block(c.tx(), base, &op.r#ref)?;
@@ -472,7 +472,7 @@ pub(super) fn style_id(tx: &Tx<'_>, kind: StyleKind, given: &str) -> Result<Stri
 /// `style`: the paragraph style.
 pub(super) fn style(
     c: &mut Compiler<'_, '_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &StyleOp,
 ) -> Result<Done, StetError> {
     let key = target::block(c.tx(), base, &op.r#ref)?;
@@ -525,7 +525,7 @@ fn numbering_part(tx: &Tx<'_>) -> Option<String> {
 /// `list`: a list level, a restart at a number, or no list.
 pub(super) fn list(
     c: &mut Compiler<'_, '_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &ListOp,
 ) -> Result<Done, StetError> {
     let key = target::block(c.tx(), base, &op.r#ref)?;

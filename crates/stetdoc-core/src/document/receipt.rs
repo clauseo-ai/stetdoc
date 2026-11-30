@@ -299,6 +299,18 @@ pub(super) fn build(i: &Inputs<'_>) -> Result<Receipt, StetError> {
             origin: i.origins.get(index).cloned(),
             blocks,
             added,
+            names: op
+                .named
+                .iter()
+                .map(|(name, key)| {
+                    let shown = if parts.is_attached(key)? {
+                        parts.ref_of(key).map(|r| r.to_string())
+                    } else {
+                        None
+                    };
+                    Ok((name.clone(), shown))
+                })
+                .collect::<Result<_, StetError>>()?,
             added_count,
             revisions: written
                 .iter()

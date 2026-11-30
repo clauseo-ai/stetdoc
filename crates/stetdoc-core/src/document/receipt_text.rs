@@ -87,6 +87,11 @@ fn summary(op: &OpResult, comment: Option<String>, dry_run: bool, r: &Receipt) -
                 )
             }),
     );
+    // The batch-local names it declared, with the refs their blocks got (decision 0030).
+    parts.extend(op.names.iter().map(|(name, shown)| match shown {
+        Some(r) => format!("${name} is {r}"),
+        None => format!("${name} is new"),
+    }));
     parts.extend(op.revisions.iter().map(|c| match c.ids.first() {
         Some(id) => format!("{} #{id}", kind_word(c.kind)),
         None => kind_word(c.kind).to_string(),

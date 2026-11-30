@@ -116,6 +116,9 @@ payload! {
         before: String,
         /// Cut just after this text, which must match once.
         after: String,
+        /// A batch-local name for the new paragraph the cut makes, which a later operation names it by as `$name`
+        /// (decision 0030).
+        r#as: String,
     }
 }
 
@@ -278,6 +281,9 @@ payload! {
         /// For an insert, what each cell holds: a text, in which a newline is a line break, or a list of paragraphs in the
         /// shape `insert`'s `paragraphs` takes.
         cells: Vec<NewCell>,
+        /// For an insert, a batch-local name for the new row, which a later operation names it by as `$name` (decision
+        /// 0030).
+        r#as: String,
     }
 }
 
@@ -300,6 +306,7 @@ impl NewCell {
             NewCell::Text(text) => vec![NewParagraph {
                 text: text.clone(),
                 style: None,
+                name: None,
             }],
             NewCell::Paragraphs(list) => list.clone(),
         }

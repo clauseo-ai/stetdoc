@@ -23,6 +23,13 @@ All notable changes to stetdoc are recorded here. The format follows
   records the flag; so are a partial range and a locked or bound control. See
   [decision 0029](docs/decisions/0029-filling-a-placeholder-untracked.md) (#34).
 
+- Batch-local names: an operation that creates blocks names them with `as` (a paragraph object of `insert` or of a new
+  row's cell, the new paragraph of a `split`, the new row of a `row` insert), and a later operation of the same batch
+  names them as `$name` in `ref`, `to` or `second`. So paragraphs inserted together can be formatted one by one, and
+  both halves of a split reached, in one call. A name is bound to its block, a scope admits the blocks its operations
+  created, and the receipt lists each name with the ref its block got. See
+  [decision 0030](docs/decisions/0030-batch-local-names.md) (#36).
+
 ### Changed
 
 - The text of a paragraph that `insert` puts after a paragraph whose mark has no run properties now takes the run

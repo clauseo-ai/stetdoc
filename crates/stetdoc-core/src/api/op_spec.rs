@@ -166,7 +166,7 @@ op_specs! {
         fields: [
             ("ref", Ref, true, "The paragraph or table the new paragraphs go next to.", &[]),
             ("place", Choice, true, "Whether they go before or after it. After puts them directly after it, before any bookmark or other markup that follows, and a section break it ends stays on it. A tracked insert after the last paragraph of the body when that paragraph ends a section is refused, since the break would move: insert it untracked. An insert after a paragraph that an earlier operation of the batch deleted is refused: insert after the paragraph before it.", &["before", "after"]),
-            ("paragraphs", List, true, "The paragraphs, in order. Each is one paragraph of text, and a newline inside one is a line break of that paragraph. In JSON an entry may be an object with a text and a style, and in block text one style applies to all. A new paragraph copies the properties of the paragraph it is modelled on, and its text takes the run properties of that paragraph's mark (`w:pPr/w:rPr`). After a paragraph whose mark has no run properties, the text takes those of the anchor's last run of text instead, which is what Word types with after Enter at its end. Before a paragraph, the mark's rule holds.", &[]),
+            ("paragraphs", List, true, "The paragraphs, in order. Each is one paragraph of text, and a newline inside one is a line break of that paragraph. In JSON an entry may be an object with a text, a style and `as`, a [batch-local name](#batch-local-names) for the new paragraph, and in block text one style applies to all. A new paragraph copies the properties of the paragraph it is modelled on, and its text takes the run properties of that paragraph's mark (`w:pPr/w:rPr`). After a paragraph whose mark has no run properties, the text takes those of the anchor's last run of text instead, which is what Word types with after Enter at its end. Before a paragraph, the mark's rule holds.", &[]),
         ],
     }
     Delete {
@@ -197,6 +197,7 @@ op_specs! {
             ("at", Number, false, "The offset of the cut in the Final text.", &[]),
             ("before", Text, false, "Cut just before this text, which must match once. A newline matches a line break.", &[]),
             ("after", Text, false, "Cut just after this text, which must match once. A newline matches a line break.", &[]),
+            ("as", Text, false, "A batch-local name for the new paragraph the cut makes: at offset 0 the empty one before, otherwise the one after with the text after the cut. A later operation of the same batch names it as `$name` in `ref`, `to` or `second`. See [batch-local names](#batch-local-names).", &[]),
         ],
     }
     Merge {
@@ -317,6 +318,7 @@ op_specs! {
             ("action", Choice, true, "Whether to insert a row next to this one or delete it. Next to a row of a repeating section's item, the new row is a new item of its own, before or after that item. Tracked, a row before the section's first item goes above the section as a plain row instead, with a `row_outside_repeating_section` warning, because Word's Reject All of a tracked first item removes the whole section. A tracked deletion of the first item's first row, with other rows of the section left, warns `repeating_section_unwrapped_by_word`: Word's Accept All removes the section's control around those rows, though the text and rows come out right; untracked, the section stays. A deleted row takes with it the item whose only row it was, and the repeating section too when it was the last item's.", &["insert", "delete"]),
             ("place", Choice, false, "For an insert, whether the new row goes before or after. After by default.", &["before", "after"]),
             ("cells", List, false, "For an insert, what each cell holds, in order: a text, which is one paragraph where a newline is a line break, or a list of paragraphs in the shape `insert`'s `paragraphs` takes, each a text or `{\"text\": ..., \"style\": ...}` (JSON only; an empty list is one empty paragraph). A cell that continues a merged cell takes \"\", since Word shows only a merge's first cell. In 0.9.5 and before, a cell held one paragraph, and the route to more was two calls: insert the row, view the result, then `insert` the other paragraphs after the new cell's paragraph by its ref. That route still works.", &[]),
+            ("as", Text, false, "For an insert, a batch-local name for the new row, which a later operation of the same batch names as `$name`. A paragraph of a cell given as an object takes its own `as`. See [batch-local names](#batch-local-names).", &[]),
         ],
     }
     Xref {

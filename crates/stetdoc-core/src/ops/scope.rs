@@ -63,12 +63,12 @@ impl ScopeSet {
         for entry in entries {
             match entry.split_once("..") {
                 None => {
-                    covered.insert(super::target::block(tx, base, entry.trim())?);
+                    covered.insert(super::target::input_block(tx, base, entry.trim())?);
                 }
                 Some((from, to)) => {
                     let (a, b) = (
-                        super::target::block(tx, base, from.trim())?,
-                        super::target::block(tx, base, to.trim())?,
+                        super::target::input_block(tx, base, from.trim())?,
+                        super::target::input_block(tx, base, to.trim())?,
                     );
                     covered.extend(range_keys(tx, &a, &b, entry)?);
                 }
@@ -202,7 +202,8 @@ pub(crate) fn guard(tx: &Tx<'_>, scope: &ScopeSet, applied: &Applied) -> Result<
     }
     for (i, op) in applied.ops.iter().enumerate() {
         for key in &op.targets {
-            if !scope.contains(tx, key) {
+            // A block the batch created, named by `$name`, was admitted with the operation that made it (decision 0030).
+            if !new_blocks.contains(key) && !scope.contains(tx, key) {
                 note(Some(i), outside(tx, scope, applied, key));
             }
         }

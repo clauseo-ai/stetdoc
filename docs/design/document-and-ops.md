@@ -31,7 +31,9 @@ compiler before the code existed, and section 11 lists where the code differs fr
    one enum variant, one table entry and one file in `ops/`.
 3. **A batch is written blind and always names its base token** (2.2, 3.5). The token is a required field, an empty
    batch is `invalid_payload`, in a working copy too, as the `refs-and-state` design requires. Every operation sees the effect of the earlier ones, and
-   no operation can name a block that an earlier operation of the batch created.
+   no ref can name a block that an earlier operation of the batch created. An operation that creates blocks may name them with `as`,
+   and a later operation names them as `$name` (`ops/names.rs`, [decision 0030](../decisions/0030-batch-local-names.md)): a name is
+   the batch's own, bound to its block, and it never reaches an input ref.
 4. **Text offsets are Unicode scalar values in the block's Final text by default, UTF-16 units on request, and `find` comes
    first** (2.2). The core owns the conversion: `Edit::offsets(OffsetUnit::Utf16)` makes it count as JavaScript does, so
    napi ships no helper. An agent never counts characters, because the view escapes invisible ones. `find` must be unique, or

@@ -40,6 +40,8 @@ pub(super) struct Done {
     pub changed: bool,
     /// The footnotes and endnotes that went because their last reference went.
     pub notes_removed: Vec<RemovedNote>,
+    /// The names it gave the blocks it created, with those blocks (decision 0030).
+    pub named: Vec<(String, BlockKey)>,
 }
 
 impl Done {
@@ -133,6 +135,8 @@ pub(crate) struct OpApplied {
     pub marked: Vec<Marked>,
     /// The footnotes and endnotes that went because the operation took out their last reference.
     pub notes_removed: Vec<RemovedNote>,
+    /// The names it gave the blocks it created, with those blocks (decision 0030).
+    pub named: Vec<(String, BlockKey)>,
 }
 
 /// What a whole batch did.

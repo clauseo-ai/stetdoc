@@ -1,12 +1,12 @@
 //! `insert` and `row`: new blocks, and the style lookup that names their paragraphs (design `document-and-ops.md` 2.3).
 
 use super::context::{Context, Done};
+use super::names::Refs;
 use super::target;
 use super::text::{follow_quotes, follow_quotes_in, quotes_to_follow};
 use crate::api::error::{ErrorCode, StetError};
 use crate::api::files::Place as ApiPlace;
 use crate::api::op::{InsertOp, RowAction, RowOp};
-use crate::refs::BaseToken;
 use crate::revisions::compiler::Compiler;
 use crate::revisions::types::{InsertRun, NewParagraph, Place, PropEdit};
 use crate::state::Tx;
@@ -51,7 +51,7 @@ pub(super) fn style_id(tx: &Tx<'_>, typed: &str) -> Result<String, StetError> {
 pub(super) fn insert(
     c: &mut Compiler<'_, '_>,
     cx: &Context<'_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &InsertOp,
 ) -> Result<Done, StetError> {
     let anchor = target::block(c.tx(), base, &op.r#ref)?;
@@ -114,6 +114,9 @@ pub(super) fn insert(
         {
             done.effects.push(c.apply_end_format(&made, format)?);
         }
+        if let Some(name) = &paragraph.name {
+            done.named.push((name.clone(), made.clone()));
+        }
         // Each next paragraph goes after the one before it, as repeated Enters would put it.
         made_all.push(made.clone());
         at = made;
@@ -132,7 +135,7 @@ pub(super) fn insert(
 pub(super) fn row(
     c: &mut Compiler<'_, '_>,
     cx: &Context<'_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &RowOp,
 ) -> Result<Done, StetError> {
     let key = target::block(c.tx(), base, &op.r#ref)?;
@@ -146,9 +149,9 @@ pub(super) fn row(
     let mut done = Done::naming(&[&key]);
     match op.action {
         RowAction::Delete => {
-            if op.cells.is_some() || op.place.is_some() {
+            if op.cells.is_some() || op.place.is_some() || op.r#as.is_some() {
                 return Err(invalid(
-                    "`cells` and `place` are for a row that is inserted.",
+                    "`cells`, `place` and `as` are for a row that is inserted.",
                 ));
             }
             done.effects.push(c.delete_block(&key)?);
@@ -156,9 +159,16 @@ pub(super) fn row(
         RowAction::Insert => {
             // Each cell's paragraphs: a text is one paragraph, and a list is its paragraphs with their styles (issue #35).
             let mut cells: Vec<Vec<NewParagraph>> = Vec::new();
+            // The name of each new paragraph, in the order the row makes them: an empty list makes one paragraph.
+            let mut para_names: Vec<Option<String>> = Vec::new();
             for cell in op.cells.as_deref().unwrap_or_default() {
                 let mut paragraphs = Vec::new();
-                for p in cell.paragraphs() {
+                let listed = cell.paragraphs();
+                if listed.is_empty() {
+                    para_names.push(None);
+                }
+                for p in listed {
+                    para_names.push(p.name.clone());
                     let style = match &p.style {
                         Some(typed) => Some(style_id(c.tx(), typed)?),
                         None => None,
@@ -174,8 +184,17 @@ pub(super) fn row(
                 cells.push(paragraphs);
             }
             let place = place_of(op.place.unwrap_or(ApiPlace::After));
-            done.effects
-                .push(c.insert_row_paragraphs(&key, place, &cells)?);
+            let effect = c.insert_row_paragraphs(&key, place, &cells)?;
+            // The row comes first among the new blocks, then the paragraphs of its cells in order (decision 0030).
+            if let (Some(name), Some(row)) = (&op.r#as, effect.new_blocks.first()) {
+                done.named.push((name.clone(), row.clone()));
+            }
+            for (name, made) in para_names.iter().zip(effect.new_blocks.iter().skip(1)) {
+                if let Some(name) = name {
+                    done.named.push((name.clone(), made.clone()));
+                }
+            }
+            done.effects.push(effect);
         }
     }
     Ok(done)

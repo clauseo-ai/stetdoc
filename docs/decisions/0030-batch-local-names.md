@@ -1,7 +1,7 @@
 # 0030. Batch-local names for the blocks a batch creates
 
 - **Date:** 2026-11-30
-- **Status:** accepted on 2026-11-30 for a release after 0.9.6. Not built yet.
+- **Status:** accepted on 2026-11-30 and built for 0.9.6 (`ops/names.rs`).
 
 ## Context
 

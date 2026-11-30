@@ -109,6 +109,14 @@ fn without_new_refs(receipt: &Receipt, told: String) -> (String, Receipt) {
         text = replace_line_start(&text, &format!("{was} ("), &format!("{now} ("));
         op.added.clear();
     }
+    // A name's ref is minted too: the name stays, as new (decision 0030).
+    for op in &mut r.operations {
+        for (name, shown) in op.names.iter_mut() {
+            if let Some(was) = shown.take() {
+                text = text.replacen(&format!("${name} is {was}"), &format!("${name} is new"), 1);
+            }
+        }
+    }
     r.added.clear();
     for block in &mut r.blocks {
         let Some(name) = block.r#ref.clone().filter(|n| minted.contains(n)) else {

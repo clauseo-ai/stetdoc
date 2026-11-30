@@ -52,21 +52,28 @@ pub struct NewParagraph {
     /// one it is modelled on (the previous paragraph of the list, or the anchor for the first). `Some`
     /// means that style and no direct paragraph property.
     pub style: Option<String>,
+    /// A batch-local name for the new paragraph, `as` in JSON, which a later operation of the same batch names it by as
+    /// `$name` (decision 0030).
+    pub name: Option<String>,
 }
 
-/// A paragraph with no style is written as its bare text, and one with a style as an object.
+/// A paragraph with no style and no name is written as its bare text, and any other as an object.
 impl Serialize for NewParagraph {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
-        match &self.style {
-            None => serializer.serialize_str(&self.text),
-            Some(style) => {
-                let mut s = serializer.serialize_struct("NewParagraph", 2)?;
-                s.serialize_field("text", &self.text)?;
-                s.serialize_field("style", style)?;
-                s.end()
-            }
+        if self.style.is_none() && self.name.is_none() {
+            return serializer.serialize_str(&self.text);
         }
+        let n = 1 + usize::from(self.style.is_some()) + usize::from(self.name.is_some());
+        let mut s = serializer.serialize_struct("NewParagraph", n)?;
+        s.serialize_field("text", &self.text)?;
+        if let Some(style) = &self.style {
+            s.serialize_field("style", style)?;
+        }
+        if let Some(name) = &self.name {
+            s.serialize_field("as", name)?;
+        }
+        s.end()
     }
 }
 
@@ -75,18 +82,31 @@ impl Serialize for NewParagraph {
 #[serde(untagged)]
 enum NewParagraphRepr {
     Text(String),
-    Full {
-        text: String,
-        #[serde(default)]
-        style: Option<String>,
-    },
+    Full(FullParagraph),
+}
+
+/// The object form of a `NewParagraph`. An unknown key is refused, so a misspelt `as` is not dropped.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FullParagraph {
+    text: String,
+    #[serde(default)]
+    style: Option<String>,
+    #[serde(default, rename = "as")]
+    name: Option<String>,
 }
 
 impl<'de> Deserialize<'de> for NewParagraph {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<NewParagraph, D::Error> {
         Ok(match NewParagraphRepr::deserialize(deserializer)? {
-            NewParagraphRepr::Text(text) => NewParagraph { text, style: None },
-            NewParagraphRepr::Full { text, style } => NewParagraph { text, style },
+            NewParagraphRepr::Text(text) => NewParagraph {
+                text,
+                style: None,
+                name: None,
+            },
+            NewParagraphRepr::Full(FullParagraph { text, style, name }) => {
+                NewParagraph { text, style, name }
+            }
         })
     }
 }
@@ -104,8 +124,10 @@ impl JsonSchema for NewParagraph {
                     "type": "object",
                     "properties": {
                         "text": { "type": "string" },
-                        "style": { "type": ["string", "null"] }
+                        "style": { "type": ["string", "null"] },
+                        "as": { "type": ["string", "null"], "description": "A batch-local name for the new paragraph, which a later operation of the batch names it by as $name." }
                     },
+                    "additionalProperties": false,
                     "required": ["text"]
                 }
             ]

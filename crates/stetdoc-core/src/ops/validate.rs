@@ -76,6 +76,8 @@ pub(crate) fn batch(batch: &Batch, limits: &Limits) -> Result<(), StetError> {
         .with_next("Copy the base token from the last view or receipt, and write the batch again.")
     })?;
     let mut bytes: u64 = batch.base.len() as u64;
+    // The batch's own names: declared once, spelt as a name, and used only after the operation that declares them.
+    super::names::check(&batch.ops)?;
     for (index, op) in batch.ops.iter().enumerate() {
         bytes += operation(op, limits).map_err(|e| e.at_op(index))?;
         if bytes > limits.max_batch_bytes {
@@ -359,6 +361,11 @@ fn reference(op: &str, key: &str, text: &str) -> Result<(), StetError> {
                     "`{key}` of `{op}` is a note such as `fn3` or `en2`, not `{text}`."
                 )));
             }
+        }
+        _ if super::names::is_name(text) => {
+            let name = text.trim().trim_start_matches('$');
+            super::names::spelling(name)
+                .map_err(|e| invalid(format!("`{key}` of `{op}`: {}", e.message())))?;
         }
         _ => {
             BlockRef::parse(text)

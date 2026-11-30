@@ -369,6 +369,7 @@ fn new_lines(ctx: &Ctx, found: &Found, items: &mut Vec<Item>) -> Result<(), Stet
                 ctx.elines.get(k).map(|e| NewParagraph {
                     text: e.block.texts.first().cloned().unwrap_or_default(),
                     style: style.map(|s| s.id),
+                    name: None,
                 })
             })
             .collect();

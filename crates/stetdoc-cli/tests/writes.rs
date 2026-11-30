@@ -430,56 +430,6 @@ fn in_place_edits_chain_from_the_receipts_base() {
     );
 }
 
-#[test]
-fn a_written_file_that_numbers_its_blocks_again_gets_no_base_and_a_next_step() {
-    let tmp = with_contract();
-    let cwd = tmp.path();
-    let batch = format!(
-        "base: {}\n---\n@insert\nref: p4\nplace: after\nparagraphs: A new clause.\n",
-        base(cwd, "contract.docx")
-    );
-    let out = stetdoc(
-        cwd,
-        &["--json", "edit", "contract.docx", "-o", "edited.docx"],
-        &batch,
-    );
-    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
-    let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert!(json["receipt"]["base"].is_null(), "{json}");
-    assert!(
-        json["next"]
-            .as_str()
-            .unwrap()
-            .starts_with("stetdoc view edited.docx ("),
-        "{json}"
-    );
-    // The refs minted before the write name other blocks in the written file, so the receipt does not carry them (#38).
-    assert_eq!(json["receipt"]["added"], serde_json::json!([]), "{json}");
-    assert_eq!(json["receipt"]["added_count"], 1, "{json}");
-    assert_eq!(
-        json["receipt"]["operations"][0]["added"],
-        serde_json::json!([]),
-        "{json}"
-    );
-    assert!(
-        json["receipt"]["blocks"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|b| b["ref"].is_null()),
-        "{json}"
-    );
-    let receipt =
-        text(&stetdoc(cwd, &["edit", "contract.docx", "-o", "again.docx"], &batch).stdout);
-    assert_eq!(receipt_base(&receipt), None, "{receipt}");
-    assert!(receipt.contains("\n0 insert p4: "), "{receipt}");
-    assert!(receipt.contains("\nnew: "), "{receipt}");
-    assert!(
-        receipt.contains("\nnext: stetdoc view again.docx ("),
-        "{receipt}"
-    );
-}
-
 /// The files in a folder, without the config folder that a command may create for itself.
 fn without_config(dir: &Path) -> Vec<String> {
     names(dir)

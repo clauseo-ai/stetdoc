@@ -187,7 +187,7 @@ op_specs! {
     }
     Split {
         name: "split",
-        summary: "Cuts a paragraph in two, at an offset or before or after some text.",
+        summary: "Cuts a paragraph in two, at an offset or before or after some text. The paragraph keeps its ref and its `w14:paraId` with its text: it keeps the text before the cut, and a new paragraph after it takes the text after the cut. At offset 0 nothing comes before the cut, so the new paragraph is the empty one, before the paragraph, which keeps all of its text. At the end the new paragraph after it is empty.",
         trackable: true,
         reversible: true,
         one_of: ["at", "before", "after"],

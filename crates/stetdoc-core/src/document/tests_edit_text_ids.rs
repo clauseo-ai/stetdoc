@@ -1,6 +1,7 @@
 //! A paragraph whose text an edit changes takes a new `w14:textId` and keeps its `w14:paraId` (issue #30). A paragraph whose
 //! text stays the same keeps both, and a document without them gets none.
 
+use super::tests_edit::final_text;
 use super::tests_edit_field_ranges::{edit, main_xml, open};
 use super::*;
 
@@ -94,4 +95,31 @@ fn a_document_without_text_ids_gets_none() {
     )
     .unwrap();
     assert!(!main_xml(&doc).contains("textId"));
+}
+
+#[test]
+fn a_split_leaves_the_para_id_with_the_text_before_the_cut_and_at_offset_0_with_all_of_it() {
+    // Issue #36: the paragraph keeps its ref and paraId with its text, so at offset 0 the new empty paragraph comes first.
+    for (at, kept, new_first) in [
+        (0, "First paragraph.", true),
+        (6, "First ", false),
+        (16, "First paragraph.", false),
+    ] {
+        let mut doc = with_ids();
+        edit(
+            &mut doc,
+            &format!(r#"{{"op":"split","ref":"p1","at":{at}}}"#),
+            false,
+        )
+        .unwrap();
+        assert_eq!(final_text(&doc, "p1"), kept, "at {at}");
+        let xml = main_xml(&doc);
+        let own = xml.find(r#"w14:paraId="10000001""#).unwrap();
+        let first_para = xml.find("<w:p ").unwrap();
+        assert_eq!(
+            first_para != own - "<w:p ".len(),
+            new_first,
+            "at {at}: {xml}"
+        );
+    }
 }

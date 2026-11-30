@@ -38,6 +38,9 @@ All notable changes to stetdoc are recorded here. The format follows
   operation resolved some, and otherwise "changed the document and wrote no revision". The `edit` reference now says
   that a `row` operation needs the table's ref in the scope, and that two routes to the same result are not promised to
   be byte-identical (#29).
+- The operations reference now says which side of a `split` keeps the paragraph's ref and `w14:paraId`: the one with
+  the text before the cut, and at offset 0, where nothing comes before it, the paragraph keeps all of its text and the new
+  empty paragraph comes before it (#36).
 
 ## [0.9.5] - 2026-11-30
 

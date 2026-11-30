@@ -126,6 +126,12 @@ const ALLOWED: &[&str] = &[
     "for f in *.docx; do stetdoc check \"$f\"; done; python3 report.py --day $(date +%F)",
     // A batch piped into stetdoc is stetdoc's input.
     "cat <<'EOF' | stetdoc edit a.docx --in-place\n@replace\nref: p1\nfind: zip a.docx\nwith: x\nEOF",
+    "cat ops.json | stetdoc edit a.docx",
+    // A command after a script in its pipeline does not feed it.
+    "node list.js | grep .docx",
+    "bash -c 'cd proj && python3 list.py' | grep .docx",
+    // Windows PowerShell reads bare words as -Command.
+    "powershell \"Get-ChildItem *.docx\"",
 ];
 
 /// Bash commands the hook blocks: archive tools, scripts, converters and in-place editors on a package or its parts.
@@ -207,6 +213,15 @@ const BLOCKED: &[&str] = &[
     // PowerShell runs a script file on the package: it is a runner only with -Command.
     "pwsh -File edit.ps1 a.docx",
     "pwsh edit.ps1 a.docx",
+    "pwsh -command:\"python s.py a.docx\"",
+    "powershell \"python s.py a.docx\"",
+    // The words after a substitution belong to the command it is in.
+    "python3 $(pwd)/s.py a.docx",
+    "python3 `pwd`/s.py a.docx",
+    "python3 s.py $(echo x) a.docx",
+    "cat a.docx | sh -c 'python3 s.py'",
+    // Only a command that writes straight into stetdoc is its input.
+    "cat a.docx | python3 s.py | stetdoc edit b.docx",
 ];
 
 /// PowerShell commands the hook blocks, as the PowerShell tool sends them.
@@ -227,6 +242,7 @@ const BLOCKED_POWERSHELL: &[&str] = &[
     "Get-Content x\\word\\document.xml",
     "$docs = Get-ChildItem *.docx; foreach ($d in $docs) { python s.py $d }",
     "powershell.exe -ExecutionPolicy Bypass -File C:\\t\\edit.ps1 C:\\a.docx",
+    "python s.py (Get-ChildItem *.docx)",
 ];
 
 /// PowerShell commands the hook allows.

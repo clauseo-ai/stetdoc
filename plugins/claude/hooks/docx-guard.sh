@@ -49,17 +49,26 @@ function trim(s) { sub(/^[ \t\n]+/, "", s); sub(/[ \t\n]+$/, "", s); return s }
 # pipeline it belongs to.
 function add(s, depth, mode, p) { SEG[++nseg] = s; DEPTH[nseg] = depth; MODE[nseg] = mode; P[nseg] = p }
 
+# Adds the text up to a cut as a command, or, right after a substitution closes, as more words of the command it was
+# substituted into (CONT): python3 $(pwd)/s.py a.docx is one command. LAST is the command that took the text.
+function piece(s, depth, mode, p, insub, so) {
+    if (CONT) { SEG[CONT] = SEG[CONT] s; LAST = CONT; CONT = 0; return }
+    add(s, depth, mode, p); LAST = nseg
+    if (insub) INSUB[nseg] = so
+}
+
 # Cuts a command into simple commands at unquoted ; & | ( ) and newlines (and ` in a POSIX shell, { } in PowerShell
 # and cmd), drops comments, and gives each here-document body to the command it belongs to, in BODY. A POSIX shell
 # escapes with \, PowerShell with ` and cmd with ^. Commands joined by a single | share a pipeline. Each pipeline of a
-# nested script has its own number, and UP gives the pipeline of the command that runs the script, whose input the
-# script reads. A command inside a $( ) or ` ` substitution is marked in INSUB with the command it is substituted into.
-# It is not a shell parser, only close enough to tell which command each word belongs to.
-function cut(c, mode, depth, up,   n, i, ch, start, quote, nh, h, j, k, d, q, strip, bstart, e, line, esc, seps, p, sd, bt, so) {
-    n = length(c); i = 1; start = 1; nh = 0; quote = ""; sd = 0; bt = 0; so = 0
+# nested script has its own numbers: UP gives the pipeline of the command that runs the script, whose input the script
+# reads, and UPSEG that command. A command inside a $( ) or ` ` substitution, or a ( ) group in PowerShell, is marked in
+# INSUB with the command it is substituted into, and the words after it go on in that command. It is not a shell
+# parser, only close enough to tell which command each word belongs to.
+function cut(c, mode, depth, up, upseg,   n, i, ch, start, quote, nh, h, j, k, d, q, strip, bstart, e, line, esc, seps, p, sd, bt, so, sp) {
+    n = length(c); i = 1; start = 1; nh = 0; quote = ""; sd = 0; bt = 0; so = 0; CONT = 0; LAST = 0
     esc = (mode == "sh") ? "\\" : ((mode == "cmd") ? "^" : "`")
     seps = (mode == "sh") ? "\n;&|()`" : "\n;&|(){}"
-    p = ++npipe; UP[p] = up
+    p = ++npipe; UP[p] = up; UPSEG[p] = upseg
     while (i <= n) {
         ch = substr(c, i, 1)
         if (quote == "\047") { if (ch == "\047") quote = ""; i++; continue }
@@ -71,8 +80,7 @@ function cut(c, mode, depth, up,   n, i, ch, start, quote, nh, h, j, k, d, q, st
         if (ch == esc) { i += 2; continue }
         if (ch == "\047" || ch == "\"") { quote = ch; i++; continue }
         if (ch == "#" && mode != "cmd" && (i == 1 || index((mode == "ps") ? " \t\n;&|(){}" : " \t\n;&|()", substr(c, i - 1, 1)))) {
-            add(substr(c, start, i - start), depth, mode, p)
-            if (sd > 0 || bt) INSUB[nseg] = so
+            piece(substr(c, start, i - start), depth, mode, p, sd > 0 || bt, so)
             while (i <= n && substr(c, i, 1) != "\n") i++
             start = i; continue
         }
@@ -91,21 +99,21 @@ function cut(c, mode, depth, up,   n, i, ch, start, quote, nh, h, j, k, d, q, st
                 while (j <= n && substr(c, j, 1) ~ /[A-Za-z0-9_.-]/) j++
                 d = substr(c, k, j - k)
             }
-            if (d != "") { nh++; HD[nh] = d; HS[nh] = strip; HO[nh] = nseg + 1 }
+            if (d != "") { nh++; HD[nh] = d; HS[nh] = strip; HO[nh] = CONT ? CONT : nseg + 1 }
             i = j; continue
         }
         # In PowerShell, ${name} is a variable, not a script block.
         if (index(seps, ch) && !(ch == "{" && substr(c, i - 1, 1) == "$")) {
-            add(substr(c, start, i - start), depth, mode, p)
-            if (sd > 0 || bt) INSUB[nseg] = so
-            # Where a substitution opens, the command just cut is the one it is substituted into; where it closes, the
-            # command just cut was inside it.
-            if (ch == "(" && substr(c, i - 1, 1) == "$") { if (sd == 0 && !bt) so = nseg; sd++ }
+            piece(substr(c, start, i - start), depth, mode, p, sd > 0 || bt, so)
+            # Where a substitution opens, the command just cut is the one it is substituted into, and its commands get
+            # a pipeline of their own; where it closes, that command and its pipeline go on.
+            if (ch == "(" && (substr(c, i - 1, 1) == "$" || mode == "ps") && sd == 0 && !bt) { so = LAST; sp = p; p = ++npipe; UP[p] = up; UPSEG[p] = upseg; sd = 1 }
             else if (ch == "(" && sd > 0) sd++
-            else if (ch == ")" && sd > 0) sd--
-            else if (ch == "`") { if (bt) bt = 0; else { if (sd == 0) so = nseg; bt = 1 } }
+            else if (ch == ")" && sd > 0) { sd--; if (sd == 0 && !bt) { CONT = so; p = sp } }
+            else if (ch == "`" && bt) { bt = 0; if (sd == 0) { CONT = so; p = sp } }
+            else if (ch == "`") { if (sd == 0) { so = LAST; sp = p; p = ++npipe; UP[p] = up; UPSEG[p] = upseg }; bt = 1 }
             # A lone | carries the pipeline on, and so does a script block\047s brace; anything else ends it.
-            if (ch != "{" && ch != "}" && !(ch == "|" && substr(c, i + 1, 1) != "|" && substr(c, i - 1, 1) != "|")) { p = ++npipe; UP[p] = up }
+            else if (ch != "{" && ch != "}" && !(ch == "|" && substr(c, i + 1, 1) != "|" && substr(c, i - 1, 1) != "|")) { p = ++npipe; UP[p] = up; UPSEG[p] = upseg }
             i++; start = i
             if (ch == "\n" && nh > 0) {
                 for (h = 1; h <= nh; h++) {
@@ -127,8 +135,7 @@ function cut(c, mode, depth, up,   n, i, ch, start, quote, nh, h, j, k, d, q, st
         }
         i++
     }
-    add(substr(c, start), depth, mode, p)
-    if (sd > 0 || bt) INSUB[nseg] = so
+    piece(substr(c, start), depth, mode, p, sd > 0 || bt, so)
 }
 
 # A program name as the system finds it: lowercase (Windows and macOS do not tell case apart), without quotes, braces,
@@ -146,6 +153,8 @@ function lead(s,   w, n, k, t) {
     for (k = 1; k <= n; k++) {
         t = w[k]; gsub(/["\047{}]/, "", t); t = tolower(t)
         # Assignments, flags, cmd switches such as /c, and the numbers wrappers take (timeout 30, nice -n 10).
+        # A flag glued to its value, as in pwsh -command:python, gives the value.
+        if (t ~ /^-[a-z]+:[^ ]/) sub(/^-[a-z]+:/, "", t)
         if (t == "" || t ~ /^[$]?[a-z_][a-z0-9_:]*=/ || t ~ /^-/ || t ~ /^\/[a-z?]$/ || t ~ /^[0-9][0-9.]*[smhd]?$/) continue
         t = prog(t)
         if (t == "") continue
@@ -162,7 +171,10 @@ function lead(s,   w, n, k, t) {
 # /c or /k.
 function runner(l, s,   d) {
     d = tolower(s)
-    if (l ~ /^(pwsh|powershell)$/) return d ~ /[ \t]-(c|command|commandwithargs|cwa)([ \t:]|$)/
+    if (l ~ /^(pwsh|powershell)$/ && d ~ /[ \t]-(c|command|commandwithargs|cwa)([ \t:]|$)/) return 1
+    # Windows PowerShell reads bare words as -Command, and pwsh as -File.
+    if (l == "powershell") return d !~ /[ \t]-(f|file)([ \t:]|$)/ && d !~ /[.]ps1([ \t"\047]|$)/
+    if (l == "pwsh") return 0
     if (l == "cmd") return d ~ /[ \t]\/[ck]([ \t"]|$)/
     return l ~ /^(sh|bash|zsh|dash|ksh|mksh|ash|fish|su|runuser|watch|eval|iex|invoke-expression)$/
 }
@@ -259,9 +271,11 @@ function usesvar(s, mode,   d, name, pre) {
     return 0
 }
 
-# Whether a Word package reaches pipeline p, or the pipeline of a command whose script p is in.
-function piped(p) {
-    while (p) { if (PIPEPKG[p]) return 1; p = UP[p] }
+# Whether a Word package reaches command x through its pipeline: a command before it in the pipeline names one, or one
+# before the command whose script x is in.
+function piped(x,   p) {
+    p = P[x]
+    while (p) { if (PIPEPKG[p] && PIPEPKG[p] < x) return 1; x = UPSEG[p]; p = UP[p] }
     return 0
 }
 
@@ -304,7 +318,7 @@ END {
 
     # Cut the command, then the scripts that sh -c, cmd /c, pwsh -Command, eval, iex and the like run, three deep. A
     # runner stands for its script from then on: its own words are not checked again.
-    cut(J["command"], (tool == "PowerShell") ? "ps" : "sh", 0, 0)
+    cut(J["command"], (tool == "PowerShell") ? "ps" : "sh", 0, 0, 0)
     for (s = 1; s <= nseg; s++) {
         seg = trim(SEG[s]); L[s] = lead(seg)
         # The stetdoc commands are always allowed, here-document included. Commit and pull request messages are prose.
@@ -312,18 +326,17 @@ END {
         T[s] = seg "\n" BODY[s]
         if (DEPTH[s] < 3 && runner(L[s], seg)) {
             inner = unwrap(seg, L[s], MODE[s])
-            if (inner ~ /[^ \t\n]/) { cut(inner, runmode(L[s], MODE[s]), DEPTH[s] + 1, P[s]); RAN[s] = 1 }
-            if (BODY[s] != "") { cut(BODY[s], runmode(L[s], MODE[s]), DEPTH[s] + 1, P[s]); RAN[s] = 1 }
+            if (inner ~ /[^ \t\n]/) { cut(inner, runmode(L[s], MODE[s]), DEPTH[s] + 1, P[s], s); RAN[s] = 1 }
+            if (BODY[s] != "") { cut(BODY[s], runmode(L[s], MODE[s]), DEPTH[s] + 1, P[s], s); RAN[s] = 1 }
         }
     }
     # A batch written by cat, echo or printf into stetdoc is stetdoc\047s input, like its here-document.
-    for (s = 1; s <= nseg; s++) if (L[s] == "stetdoc") STETP[P[s]] = 1
-    for (s = 1; s <= nseg; s++) if (!SKIP[s] && L[s] ~ /^(cat|echo|printf)$/ && STETP[P[s]]) SKIP[s] = 1
+    for (s = 1; s < nseg; s++) if (!SKIP[s] && L[s] ~ /^(cat|echo|printf)$/ && L[s + 1] == "stetdoc" && P[s + 1] == P[s]) SKIP[s] = 1
     text = ""
     for (s = 1; s <= nseg; s++) {
         if (SKIP[s] || RAN[s]) continue
         text = text "\n" T[s]
-        if (names(T[s])) { PIPEPKG[P[s]] = 1; if (INSUB[s]) SUBPKG[INSUB[s]] = 1 }
+        if (names(T[s])) { if (!PIPEPKG[P[s]]) PIPEPKG[P[s]] = s; if (INSUB[s]) SUBPKG[INSUB[s]] = 1 }
     }
     haspkg = names(text)
     for (s = 1; s <= nseg; s++) if (!SKIP[s] && !RAN[s]) assigns(s)
@@ -333,7 +346,7 @@ END {
         seg = T[s]; lseg = tolower(seg); l = L[s]
         # This command reaches a Word package: it names one, reads one from its pipeline, or gets one from a variable
         # or a substitution of this tool call.
-        reach = names(seg) || piped(P[s]) || usesvar(seg, MODE[s]) || SUBPKG[s]
+        reach = names(seg) || piped(s) || usesvar(seg, MODE[s]) || SUBPKG[s]
         if (haspkg && (l ~ ("^(" archive ")$") || runs(seg, archive))) verdict("it opens a Word package with an archive tool")
         if (haspkg && (l ~ ("^(" convert ")$") || runs(seg, convert))) verdict("it converts a Word package with another tool")
         if (l ~ interp && reach) verdict("it runs a script on a Word package")

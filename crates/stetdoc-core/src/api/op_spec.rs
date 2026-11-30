@@ -321,7 +321,7 @@ op_specs! {
     }
     Xref {
         name: "xref",
-        summary: "Inserts a cross-reference to a paragraph: a REF field that Word keeps up to date, in place of some text or at an offset.",
+        summary: "Inserts a cross-reference to a paragraph: a REF field, which Word recomputes when it updates fields, in place of some text or at an offset.",
         trackable: true,
         reversible: true,
         one_of: ["find", "at"],

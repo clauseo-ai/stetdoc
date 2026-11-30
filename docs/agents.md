@@ -187,7 +187,7 @@ given into commands of its own, three deep: `sh -c`, `bash -c`, `cmd /c`, `pwsh 
 `ForEach-Object { }`. A script counts as run on a Word file when the file reaches it in the same tool call: named in
 its command, even with quotes inside the name, sent to it through a pipe (`echo a.docx | xargs python`), held in a
 variable this call sets (`f=a.docx; python s.py "$f"`, `$f = "a.docx"`, a `for` loop over Word files), given by a
-`$( )` substitution, or matched by a glob that singles out Word files (`*.doc?`, `*.d*`, but not `*`).
+`$( )` substitution that names one, or matched by a glob that singles out Word files (`*.doc?`, `*.d*`, but not `*`).
 
 It allows every `stetdoc` command, whatever its arguments or here-document say, and commands that only list, copy, move,
 hash or open a Word file (`ls`, `cp`, `mv`, `shasum`, `open`, `file`, `rm`). `git` and `gh` commands are not checked,

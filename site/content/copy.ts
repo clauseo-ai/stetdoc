@@ -225,7 +225,7 @@ export const PARTS = {
 		id: 'clauses',
 		title: 'It knows where 11.1 is.',
 		body: [
-			'Lawyers cite clauses by number. Word works those numbers out when it draws the page, so they appear nowhere in the file. stetdoc computes them, and a search hands your agent the clause, a stable paragraph ref and the exact text. When the agent cites a clause, `xref` writes a real Word cross-reference instead of a typed number, so Word keeps it right when the clauses are renumbered.',
+			'Lawyers cite clauses by number. Word works those numbers out when it draws the page, so they appear nowhere in the file. stetdoc computes them, and a search hands your agent the clause, a stable paragraph ref and the exact text. When the agent cites a clause, `xref` writes a real Word cross-reference instead of a typed number, which Word renumbers with the clauses when it updates fields.',
 		],
 		command:
 			"stetdoc view msa.docx --find 'thirty' --find 'governing law'",

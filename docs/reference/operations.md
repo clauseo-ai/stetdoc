@@ -48,7 +48,7 @@ A stanza starts with `@name`. A field is `key: value` on one line, or `key: <<TA
 | [`list`](#list) | Changes the level of a list item, restarts its numbering at a number, or takes it out of the list. | yes | yes |
 | [`set`](#set) | Sets any schema property of a paragraph, run, paragraph mark, section, table, row or cell. | yes | yes |
 | [`row`](#row) | Inserts a table row, or deletes one. | yes | yes |
-| [`xref`](#xref) | Inserts a cross-reference to a paragraph: a REF field that Word keeps up to date, in place of some text or at an offset. | yes | yes |
+| [`xref`](#xref) | Inserts a cross-reference to a paragraph: a REF field, which Word recomputes when it updates fields, in place of some text or at an offset. | yes | yes |
 | [`comment`](#comment) | Adds a comment anchored to a range, or to the whole paragraph. | no | no |
 | [`reply`](#reply) | Replies to a comment thread. | no | no |
 | [`resolve`](#resolve) | Resolves a comment thread, or reopens it. | no | no |
@@ -272,7 +272,7 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes.
 
 ## `xref`
 
-Inserts a cross-reference to a paragraph: a REF field that Word keeps up to date, in place of some text or at an offset.
+Inserts a cross-reference to a paragraph: a REF field, which Word recomputes when it updates fields, in place of some text or at an offset.
 
 Tracked as revisions: yes. Reversible by rejecting what it wrote: yes. Give exactly one of `find`, `at`.
 

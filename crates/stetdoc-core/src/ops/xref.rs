@@ -172,7 +172,7 @@ fn target_paragraph(
             ErrorCode::ReadonlyRegion,
             format!("{name} is deleted by a tracked change, so a cross-reference to it would point at nothing once the change is accepted."),
         )
-        .with_next("Reject that deletion first, or cite another paragraph."));
+        .with_next("If an earlier operation of this batch deletes it, leave that operation out; if another author's tracked change deletes it, reject that change first. Or cite another paragraph."));
     }
     Ok(para)
 }

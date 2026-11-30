@@ -116,6 +116,16 @@ const ALLOWED: &[&str] = &[
     "f=notes.txt; python3 s.py \"$f\"; ls a.docx",
     "echo ${#names}; ls",
     "uv run pytest -k docx",
+    // A Word file named in one command of a script does not reach the others, and a substitution reaches only the
+    // command it is in.
+    "sh -c 'ls *.docx && python3 manage.py test'",
+    "bash -c \"ls report.docx; node build.js\"",
+    "ls report.docx && python3 tools/x.py --since $(date +%s)",
+    // A loop counts only when it runs over Word files, and %F is a date format, not a variable.
+    "ls out/*.docx; for t in tests/*.py; do python3 \"$t\"; done",
+    "for f in *.docx; do stetdoc check \"$f\"; done; python3 report.py --day $(date +%F)",
+    // A batch piped into stetdoc is stetdoc's input.
+    "cat <<'EOF' | stetdoc edit a.docx --in-place\n@replace\nref: p1\nfind: zip a.docx\nwith: x\nEOF",
 ];
 
 /// Bash commands the hook blocks: archive tools, scripts, converters and in-place editors on a package or its parts.
@@ -189,6 +199,14 @@ const BLOCKED: &[&str] = &[
     "python s.py *.doc?",
     "python s.py *.do[c]x",
     "python s.py \"a.do\"\"cx\"",
+    "f=$(ls *.docx); python s.py \"$f\"",
+    "for f in $(ls *.docx); do python s.py \"$f\"; done",
+    "python s.py `ls *.docx`",
+    "find . -name '*.docx' | xargs sh -c 'python s.py \"$1\"' _",
+    "cmd /c \"for %f in (*.docx) do python s.py %f\"",
+    // PowerShell runs a script file on the package: it is a runner only with -Command.
+    "pwsh -File edit.ps1 a.docx",
+    "pwsh edit.ps1 a.docx",
 ];
 
 /// PowerShell commands the hook blocks, as the PowerShell tool sends them.
@@ -207,6 +225,8 @@ const BLOCKED_POWERSHELL: &[&str] = &[
     "foreach ($f in Get-ChildItem *.docx) { python s.py $f }",
     "Expand-Archive a.docx -DestinationPath x",
     "Get-Content x\\word\\document.xml",
+    "$docs = Get-ChildItem *.docx; foreach ($d in $docs) { python s.py $d }",
+    "powershell.exe -ExecutionPolicy Bypass -File C:\\t\\edit.ps1 C:\\a.docx",
 ];
 
 /// PowerShell commands the hook allows.
@@ -217,6 +237,7 @@ const ALLOWED_POWERSHELL: &[&str] = &[
     "python analyse.py data.csv",
     "Invoke-Command { Get-ChildItem }",
     "Write-Output \"done\" # python s.py a.docx",
+    "$docs = Get-ChildItem *.txt; foreach ($d in $docs) { Write-Output $d }; python -c \"print('%d' % 1)\"",
 ];
 
 #[test]

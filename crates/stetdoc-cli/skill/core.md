@@ -144,8 +144,9 @@ Use a batch (Way 2) to insert or delete paragraphs, accept or reject revisions, 
 formatting, or for text that is long or holds many quotes.
 
 To cite another clause, use the `xref` operation instead of typing its number: `ref` is the citing paragraph, `to` the
-clause, and `find` the typed number it replaces (or `at` an offset). Word keeps the reference up to date when the
-clauses are renumbered, and a typed number goes stale.
+clause, and `find` the typed number it replaces (or `at` an offset). When the clauses are renumbered, Word recomputes the
+reference the next time it updates fields, and a typed number goes stale. stetdoc does not refresh a reference itself,
+so after a renumbering `view` shows its old number until Word updates fields.
 
 ## Receipts and problems already in the document
 

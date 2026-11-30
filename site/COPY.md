@@ -91,7 +91,7 @@ identical
 
 ## 4. It knows where 11.1 is.
 
-Lawyers cite clauses by number. Word works those numbers out when it draws the page, so they appear nowhere in the file. stetdoc computes them, and a search hands your agent the clause, a stable paragraph ref and the exact text. When the agent cites a clause, `xref` writes a real Word cross-reference instead of a typed number, so Word keeps it right when the clauses are renumbered.
+Lawyers cite clauses by number. Word works those numbers out when it draws the page, so they appear nowhere in the file. stetdoc computes them, and a search hands your agent the clause, a stable paragraph ref and the exact text. When the agent cites a clause, `xref` writes a real Word cross-reference instead of a typed number, which Word renumbers with the clauses when it updates fields.
 
 <!-- docs/decisions/0025-a-cross-reference-operation.md: xref inserts a REF field to a hidden _Ref bookmark, as Word's Cross-reference dialog does -->
 

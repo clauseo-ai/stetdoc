@@ -12,10 +12,11 @@ All notable changes to stetdoc are recorded here. The format follows
 - [Build on stetdoc](docs/build-on-stetdoc.md#gate-edits-with-your-own-policy) says how to put stetdoc behind a
   policy of your own: check a batch against the schema, refuse operations by your rules, bound it with `--scope`,
   dry-run it and read the receipt's warnings, then apply the same batch.
-- The `xref` operation inserts a cross-reference: a `REF` field to a paragraph that Word keeps up to date, in place of
-  a typed number (`find`) or at an offset (`at`), tracked like any insertion. `show` picks the clause number in relative,
-  full or no context, or the paragraph's text, and the stored result is the one Word would show. A hidden `_Ref`
-  bookmark marks the target, one already there or a new one. See
+- The `xref` operation inserts a cross-reference: a `REF` field to a paragraph, which Word recomputes when it updates
+  fields, in place of a typed number (`find`) or at an offset (`at`), tracked like any insertion. `show` picks the
+  clause number in relative, full or no context, or the paragraph's text. stetdoc stores the result it computes, so the
+  reference reads right before fields are updated; the relative number is not yet compared with Word's own update. A
+  hidden `_Ref` bookmark marks the target, one already there or a new one. See
   [decision 0025](docs/decisions/0025-a-cross-reference-operation.md).
 
 ### Fixed

@@ -35,6 +35,11 @@ All notable changes to stetdoc are recorded here. The format follows
   are given into commands of its own, and counts a Word file that reaches a script through a pipe, a variable set in
   the same tool call, a substitution or a glob such as `*.doc?`. [docs/agents.md](docs/agents.md#the-claude-code-guard-hook)
   says what it still cannot see. Thanks to the user who reported both gaps.
+- A content control bound to data by `w15:dataBinding`, which Word 2013 and later write, was not read-only, though
+  one bound by `w:dataBinding` was. `view` showed it as plain, and an edit of its text, of its runs' or paragraph's
+  format, of its paragraph, or a tracked deletion of its row went through, and Word overwrites such an edit from the
+  custom XML part on open. Both bindings are now read-only alike: `view` marks the control `bound` and counts its
+  paragraphs as read-only, and those edits are refused with `readonly_region` (#47).
 
 ## [0.9.4] - 2026-11-18
 

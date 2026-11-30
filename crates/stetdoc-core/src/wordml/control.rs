@@ -6,7 +6,7 @@
 //! root, across cells and rows, so a lock or a control around a whole table reaches every paragraph in
 //! it (`docs/design/wordml.md` 3.8).
 
-use super::names::{W14, W15, int, is_in, is_w, r_attr, w_attr, w_child};
+use super::names::{W14, W15, W15_PREVIEW, int, is_in, is_w, r_attr, w_attr, w_child};
 use crate::xml::{NodeId, NodeRef};
 
 /// What a content control holds, from the type element in its `w:sdtPr`.
@@ -82,7 +82,7 @@ pub struct Control {
     pub lock: Lock,
     /// True if the control shows its placeholder, `w:showingPlcHdr`.
     pub showing_placeholder: bool,
-    /// True if the control is bound to a custom XML part, `w:dataBinding`. Word refreshes the
+    /// True if the control is bound to a custom XML part, `w:dataBinding` or `w15:dataBinding`. Word refreshes the
     /// content from the part, so an edit to it is lost.
     pub data_bound: bool,
 }
@@ -138,6 +138,11 @@ pub fn control(node: NodeRef<'_>) -> Control {
         if !typed && let Some(k) = kind_of(&e) {
             c.kind = k;
             typed = true;
+        }
+        // Word 2007 writes `w:dataBinding`, Word 2013 and later `w15:dataBinding`, with the same meaning.
+        if is_in(&e, &[W15, W15_PREVIEW], "dataBinding") {
+            c.data_bound = true;
+            continue;
         }
         if !is_w(&e, e.local_name()) {
             continue;

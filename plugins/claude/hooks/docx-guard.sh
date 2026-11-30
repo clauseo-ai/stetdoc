@@ -45,23 +45,33 @@ function json(s,   n, k, p) {
 
 function trim(s) { sub(/^[ \t\n]+/, "", s); sub(/[ \t\n]+$/, "", s); return s }
 
-# Cuts a shell command into simple commands at unquoted ; & | ( ) ` and newlines, drops comments, and gives each
-# here-document body to the command it belongs to, in BODY. It is not a shell parser, only close enough to tell
-# which command each word belongs to.
-function cut(c,   n, i, ch, start, quote, nh, h, j, k, d, q, strip, bstart, e, line) {
-    n = length(c); i = 1; start = 1; nseg = 0; nh = 0; quote = ""
+# Adds a simple command, with how deep it was nested in another command\047s script, how to read its quotes, and the
+# pipeline it belongs to.
+function add(s, depth, mode, p) { SEG[++nseg] = s; DEPTH[nseg] = depth; MODE[nseg] = mode; P[nseg] = p }
+
+# Cuts a command into simple commands at unquoted ; & | ( ) and newlines (and ` in a POSIX shell, { } in PowerShell),
+# drops comments, and gives each here-document body to the command it belongs to, in BODY. A POSIX shell escapes with
+# \, PowerShell with `, and cmd not at all, which reads like PowerShell here. Commands joined by a single | share a
+# pipeline; the commands of a nested script (pipe0) all share the pipeline of the command that runs it. A command cut
+# just before a $( or ` substitution is marked in SUBST. It is not a shell parser, only close enough to tell which
+# command each word belongs to.
+function cut(c, mode, depth, pipe0,   n, i, ch, start, quote, nh, h, j, k, d, q, strip, bstart, e, line, esc, seps, p) {
+    n = length(c); i = 1; start = 1; nh = 0; quote = ""
+    esc = (mode == "ps") ? "`" : "\\"
+    seps = (mode == "ps") ? "\n;&|(){}" : "\n;&|()`"
+    p = pipe0 ? pipe0 : ++npipe
     while (i <= n) {
         ch = substr(c, i, 1)
         if (quote == "\047") { if (ch == "\047") quote = ""; i++; continue }
         if (quote == "\"") {
-            if (ch == "\\") { i += 2; continue }
+            if (ch == esc) { i += 2; continue }
             if (ch == "\"") quote = ""
             i++; continue
         }
-        if (ch == "\\") { i += 2; continue }
+        if (ch == esc) { i += 2; continue }
         if (ch == "\047" || ch == "\"") { quote = ch; i++; continue }
-        if (ch == "#" && (i == 1 || index(" \t\n;&|()", substr(c, i - 1, 1)))) {
-            SEG[++nseg] = substr(c, start, i - start)
+        if (ch == "#" && (i == 1 || index((mode == "ps") ? " \t\n;&|(){}" : " \t\n;&|()", substr(c, i - 1, 1)))) {
+            add(substr(c, start, i - start), depth, mode, p)
             while (i <= n && substr(c, i, 1) != "\n") i++
             start = i; continue
         }
@@ -83,8 +93,12 @@ function cut(c,   n, i, ch, start, quote, nh, h, j, k, d, q, strip, bstart, e, l
             if (d != "") { nh++; HD[nh] = d; HS[nh] = strip; HO[nh] = nseg + 1 }
             i = j; continue
         }
-        if (index("\n;&|()`", ch)) {
-            SEG[++nseg] = substr(c, start, i - start)
+        # In PowerShell, ${name} is a variable, not a script block.
+        if (index(seps, ch) && !(ch == "{" && substr(c, i - 1, 1) == "$")) {
+            add(substr(c, start, i - start), depth, mode, p)
+            if ((ch == "(" && substr(c, i - 1, 1) == "$") || ch == "`") SUBST[nseg] = 1
+            # A lone | carries the pipeline on, and so does a script block\047s brace; anything else ends it.
+            if (!pipe0 && ch != "{" && ch != "}" && !(ch == "|" && substr(c, i + 1, 1) != "|" && substr(c, i - 1, 1) != "|")) p = ++npipe
             i++; start = i
             if (ch == "\n" && nh > 0) {
                 for (h = 1; h <= nh; h++) {
@@ -106,31 +120,130 @@ function cut(c,   n, i, ch, start, quote, nh, h, j, k, d, q, strip, bstart, e, l
         }
         i++
     }
-    SEG[++nseg] = substr(c, start)
+    add(substr(c, start), depth, mode, p)
 }
 
-# The program a simple command runs: its first word after variable assignments, keywords and wrappers such as env,
-# sudo and xargs, without its directory or quotes.
+# A program name as the system finds it: lowercase (Windows and macOS do not tell case apart), without quotes, braces,
+# directory, drive, version or a Windows extension. C:\Python312\python.exe, PYTHON and python.exe are all python.
+function prog(t) {
+    gsub(/["\047{}]/, "", t); t = tolower(t)
+    sub(/.*[\/\\]/, "", t); sub(/^[a-z]:/, "", t); sub(/@.*/, "", t); sub(/[.](exe|cmd|bat|com|ps1)$/, "", t)
+    return t
+}
+
+# The program a simple command runs: its first word after variable assignments, flags, numbers, keywords and wrappers
+# that run the rest of their words as a command, such as env, sudo, timeout, xargs and Start-Process.
 function lead(s,   w, n, k, t) {
     n = split(s, w, /[ \t\n]+/)
     for (k = 1; k <= n; k++) {
-        t = w[k]
-        gsub(/["\047]/, "", t)
-        if (t == "" || t ~ /^[A-Za-z_][A-Za-z0-9_]*=/ || t ~ /^-/) continue
-        if (t ~ /^(if|then|else|elif|do|while|until|!|\{|\}|time|env|command|exec|builtin|nohup|nice|sudo|xargs|busybox|npx|bunx|dlx)$/) continue
-        if (t == "pnpm" || t == "yarn") continue
-        sub(/.*\//, "", t)
-        sub(/@.*/, "", t)
+        t = w[k]; gsub(/["\047{}]/, "", t); t = tolower(t)
+        # Assignments, flags, cmd switches such as /c, and the numbers wrappers take (timeout 30, nice -n 10).
+        if (t == "" || t ~ /^[$]?[a-z_][a-z0-9_:]*=/ || t ~ /^-/ || t ~ /^\/[a-z?]$/ || t ~ /^[0-9][0-9.]*[smhd]?$/) continue
+        t = prog(t)
+        if (t == "") continue
+        if (t ~ /^(if|then|else|elif|do|while|until|!|time|env|command|exec|builtin|nohup|nice|ionice|chrt|taskset|stdbuf|timeout|gtimeout|unbuffer|setsid|sudo|doas|xargs|parallel|busybox|npx|bunx|dlx|pnpm|yarn|caffeinate|arch|wsl|start|start-process|saps|call|noglob|nocorrect)$/) continue
+        # uv run python, poetry run python and the like.
+        if (t ~ /^(uv|uvx|poetry|pipenv|pdm|hatch|rye|pixi|conda|mamba|micromamba)$/ && k < n && prog(w[k + 1]) ~ /^(run|exec)$/) { k++; continue }
         return t
     }
     return ""
 }
 
+# A program that runs a script given in its words or its here-document: the script is cut into commands of its own.
+function runner(l) { return l ~ /^(sh|bash|zsh|dash|ksh|mksh|ash|fish|su|runuser|watch|cmd|pwsh|powershell|eval|iex|invoke-expression)$/ }
+
+# How a runner\047s script reads its quotes.
+function runmode(l, mode) {
+    if (l ~ /^(cmd|pwsh|powershell|iex|invoke-expression)$/) return "ps"
+    if (l == "eval") return mode
+    return "sh"
+}
+
+# The words after the runner, with one level of quotes taken off, so that bash -c \047cd x && python a.py\047 reads as
+# -c cd x && python a.py.
+function unwrap(s, l, mode,   k, n, i, ch, out, q, esc, nx) {
+    k = index(tolower(s), l)
+    if (k == 0) return ""
+    s = substr(s, k + length(l)); sub(/^[^ \t\n]*/, "", s)
+    esc = (mode == "ps") ? "`" : "\\"
+    n = length(s); out = ""; q = ""
+    for (i = 1; i <= n; i++) {
+        ch = substr(s, i, 1)
+        if (q == "") {
+            if (ch == "\047" || ch == "\"") { q = ch; continue }
+            if (ch == esc && mode == "sh") { out = out substr(s, i, 2); i++; continue }
+            out = out ch
+        } else if (q == "\047") {
+            if (ch == "\047") { q = ""; continue }
+            out = out ch
+        } else {
+            if (ch == esc) {
+                nx = substr(s, i + 1, 1)
+                if (nx == "\"" || nx == esc || nx == "$" || nx == "`") { out = out nx; i++; continue }
+            }
+            if (ch == "\"") { q = ""; continue }
+            out = out ch
+        }
+    }
+    return out
+}
+
+# Whether a glob singles out Word packages: it matches a .docx, .docm, .dotx or .dotm name and not a .txt one, so
+# *.doc? and *.d* count and * does not. A bracket expression is read as any one character.
+function globpkg(w,   r, i, ch, j, x) {
+    sub(/.*\//, "", w); r = ""
+    for (i = 1; i <= length(w); i++) {
+        ch = substr(w, i, 1)
+        if (ch == "*") r = r ".*"
+        else if (ch == "?") r = r "."
+        else if (ch == "[") { j = index(substr(w, i), "]"); r = r "."; if (j > 1) i += j - 1 }
+        else if (ch ~ /[a-z0-9_ -]/) r = r ch
+        else if (ch == "^" || ch == "]" || ch == "\\") r = r "\\" ch
+        else r = r "[" ch "]"
+    }
+    r = "^" r "$"
+    if ("x.txt" ~ r) return 0
+    return ("x.docx" ~ r || "x.docm" ~ r || "x.dotx" ~ r || "x.dotm" ~ r)
+}
+
+# Whether a command names a Word package: by name, even with quotes or escapes inside it, or by a glob.
+function names(s,   d, w, n, k) {
+    d = tolower(s); gsub(/["\047`\\]/, "", d)
+    if (d ~ pkg) return 1
+    n = split(d, w, /[ \t\n=,;()]+/)
+    for (k = 1; k <= n; k++) if (w[k] ~ /[*?[]/ && globpkg(w[k])) return 1
+    return 0
+}
+
+# Records the variables a command sets to a Word package (f=a.docx, $f = "a.docx", set f=a.docx), and a loop\047s
+# variable (for f in, foreach ($f in) when the whole command names one.
+function assigns(s,   d, w, n, k, name) {
+    d = tolower(s)
+    n = split(d, w, /[ \t\n]+/)
+    for (k = 1; k <= n; k++) {
+        if (w[k] ~ /^[$]?[a-z_][a-z0-9_]*=/ || (w[k] ~ /^[$][a-z_][a-z0-9_]*$/ && w[k + 1] ~ /^=/)) {
+            name = w[k]; sub(/=.*/, "", name); sub(/^[$]/, "", name)
+            if (names(substr(d, index(d, w[k])))) PV[name] = 1
+        }
+        if (haspkg && ((w[k] == "for" && w[k + 2] == "in") || (w[k] ~ /^[$%]+[a-z_][a-z0-9_]*$/ && w[k + 1] == "in"))) {
+            name = (w[k] == "for") ? w[k + 1] : w[k]; gsub(/[$%]/, "", name)
+            PV[name] = 1
+        }
+    }
+}
+
+# Whether a command reads a variable recorded by assigns: $f, ${f}, %f% or %%f.
+function usesvar(s,   d, name) {
+    d = tolower(s)
+    for (name in PV) if (d ~ ("([$][{]?|%%?)" name "([^a-z0-9_]|$)")) return 1
+    return 0
+}
+
 # Whether a program from the alternation re runs in segment s: as its first word, or right after a quote (`sh -c
-# "unzip ..."`), `-exec` or a wrapper.
+# "unzip ..."`), `-exec` or a wrapper, with any directory and a Windows .exe.
 function runs(s, re,   pre) {
-    pre = "(^|\n|[\"\047]|-exec[ \t]+|xargs([ \t]+-[^ \t]+)*[ \t]+|sudo[ \t]+|env[ \t]+|nohup[ \t]+|time[ \t]+|exec[ \t]+|command[ \t]+|busybox[ \t]+)"
-    return s ~ (pre "[ \t]*([^ \t\"\047]*/)?(" re ")([ \t\"\047]|$)")
+    pre = "(^|\n|[\"\047]|-exec[ \t]+|xargs([ \t]+-[^ \t]+)*[ \t]+|sudo[ \t]+|env[ \t]+|nohup[ \t]+|time[ \t]+|timeout[ \t]+[^ \t]+[ \t]+|exec[ \t]+|command[ \t]+|busybox[ \t]+)"
+    return tolower(s) ~ (pre "[ \t]*([^ \t\"\047]*[/\\\\])?(" re ")([.]exe)?([ \t\"\047]|$)")
 }
 
 function verdict(why) { print "block:" why; exit }
@@ -145,17 +258,17 @@ END {
     part = "(word/[A-Za-z0-9_.]*[.]xml|document[.]xml|[[]?content_types[]]?[.]xml)"
     doclib = "(import[ \t]+docx([ \t\n,;.\"\047]|$)|from[ \t]+docx([.]|[ \t]+import)|python-docx|docx2python|docx2txt|docxtpl|docxcompose|docx2pdf|mammoth|require[(][\"\047]docx[\"\047][)]|from[ \t]+[\"\047]docx[\"\047]|docxtemplater|officegen|docx4js|docx4j|XWPFDocument|DocumentFormat[.]OpenXml|WordprocessingDocument|Aspose[.]Words|aspose-words|spire[.]doc|Docx::Document|require[ \t]+[\"\047]docx[\"\047]|(npm|pnpm|yarn|bun)[ \t]+(install|i|add)[ \t][^;&|]*docx([ \t\n@]|$))"
     ziplib = "(zipfile|ZipFile|ZipArchive|JSZip|jszip|AdmZip|adm-zip|yauzl|unzipper|PizZip|pizzip|Archive::Zip|Zip::File|IO::Uncompress::Unzip|java[.]util[.]zip|archive/zip|System[.]IO[.]Compression|require[ \t]+[\"\047]zip[\"\047])"
-    archive = "unzip|zip|zipinfo|zipnote|zipsplit|zipcloak|zipgrep|zipdetails|funzip|ditto|tar|bsdtar|gtar|7z|7za|7zr|7zz|jar|unar|lsar|Expand-Archive|Compress-Archive"
+    archive = "unzip|zip|zipinfo|zipnote|zipsplit|zipcloak|zipgrep|zipdetails|funzip|ditto|tar|bsdtar|gtar|7z|7za|7zr|7zz|jar|unar|lsar|expand-archive|compress-archive"
     convert = "textutil|pandoc|soffice|libreoffice|lowriter|unoconv|docx2txt|docx2pdf|antiword|catdoc|abiword"
-    interp = "^(python[0-9.]*|py|pypy[0-9]*|node|nodejs|deno|bun|ruby|irb|perl|php|osascript|Rscript|pwsh|powershell|java|jshell|swift|lua|tclsh)$"
+    interp = "^(python[0-9.]*|py|pypy[0-9]*|node|nodejs|deno|bun|ruby|irb|perl|php|osascript|rscript|pwsh|powershell|java|jshell|swift|lua|tclsh)$"
 
     if (tool ~ /^(Write|Edit|MultiEdit|NotebookEdit)$/) {
         path = J["file_path"]; if (path == "") path = J["notebook_path"]
-        lpath = tolower(path)
+        lpath = tolower(path); gsub(/\\/, "/", lpath)
         if (lpath ~ ("[.](docx|docm|dotx|dotm)$")) verdict("a Word package is a zip file, and this tool would write it as text")
         if (lpath ~ ("(^|/)" part "$")) verdict("this file looks like a part unzipped from a Word package")
         # A script written to a temporary folder to take a Word package apart, as in the failure this guard exists for.
-        if (lpath ~ /^(\/private)?(\/tmp|\/var\/folders)\// && lpath ~ /[.](py|js|mjs|cjs|ts|rb|pl|php|sh)$/) {
+        if (lpath ~ /^((\/private)?(\/tmp|\/var\/folders)\/|[a-z]:\/(windows\/)?temp\/|.*\/appdata\/local\/temp\/)/ && lpath ~ /[.](py|js|mjs|cjs|ts|rb|pl|php|sh|ps1)$/) {
             body = J["content"] J["new_string"] J["new_source"]
             if (body ~ doclib || (body ~ ziplib && tolower(body) ~ pkg)) verdict("this script reads or writes a Word package without stetdoc")
         }
@@ -163,28 +276,42 @@ END {
     }
     if (tool != "Bash" && tool != "PowerShell") exit
 
-    cut(J["command"])
-    text = ""
+    # Cut the command, then the scripts that sh -c, cmd /c, pwsh -Command, eval, iex and the like run, three deep. A
+    # runner stands for its script from then on: its own words are not checked again.
+    cut(J["command"], (tool == "PowerShell") ? "ps" : "sh", 0, 0)
     for (s = 1; s <= nseg; s++) {
         seg = trim(SEG[s]); L[s] = lead(seg)
         # The stetdoc commands are always allowed, here-document included. Commit and pull request messages are prose.
         if (L[s] == "stetdoc" || L[s] == "git" || L[s] == "gh") { SKIP[s] = 1; continue }
         T[s] = seg "\n" BODY[s]
-        text = text "\n" T[s]
+        if (DEPTH[s] < 3 && runner(L[s])) {
+            inner = unwrap(seg, L[s], MODE[s])
+            if (inner ~ /[^ \t\n]/) { cut(inner, runmode(L[s], MODE[s]), DEPTH[s] + 1, P[s]); RAN[s] = 1 }
+            if (BODY[s] != "") { cut(BODY[s], runmode(L[s], MODE[s]), DEPTH[s] + 1, P[s]); RAN[s] = 1 }
+        }
     }
-    ltext = tolower(text)
-    haspkg = ltext ~ pkg
+    text = ""
+    for (s = 1; s <= nseg; s++) {
+        if (SKIP[s] || RAN[s]) continue
+        text = text "\n" T[s]
+        if (names(T[s])) PIPEPKG[P[s]] = 1
+    }
+    haspkg = names(text)
+    for (s = 1; s <= nseg; s++) if (!SKIP[s] && !RAN[s]) assigns(SEG[s])
     if (text ~ doclib) verdict("it uses a library that reads or writes .docx files directly")
     for (s = 1; s <= nseg; s++) {
-        if (SKIP[s]) continue
+        if (SKIP[s] || RAN[s]) continue
         seg = T[s]; lseg = tolower(seg); l = L[s]
-        if (haspkg && runs(seg, archive)) verdict("it opens a Word package with an archive tool")
-        if (haspkg && runs(seg, convert)) verdict("it converts a Word package with another tool")
-        if (l ~ interp && lseg ~ pkg) verdict("it runs a script on a Word package")
+        # This command reaches a Word package: it names one, reads one from its pipeline, or gets one from a variable
+        # or a substitution of this tool call.
+        reach = names(seg) || PIPEPKG[P[s]] || usesvar(seg) || (SUBST[s] && haspkg)
+        if (haspkg && (l ~ ("^(" archive ")$") || runs(seg, archive))) verdict("it opens a Word package with an archive tool")
+        if (haspkg && (l ~ ("^(" convert ")$") || runs(seg, convert))) verdict("it converts a Word package with another tool")
+        if (l ~ interp && reach) verdict("it runs a script on a Word package")
         if (lseg ~ pkg && lseg ~ /[.]zip([^a-z0-9]|$)/) verdict("it turns a Word package into a .zip file")
-        if (l ~ /^(sed|gsed|perl|awk|gawk)$/ && seg ~ /[ \t]-(i|pi|[a-z]*i)/ && (lseg ~ pkg || lseg ~ part)) verdict("it edits a Word package or its parts in place")
-        if (l ~ /^(dd|truncate|xxd)$/ && lseg ~ pkg) verdict("it writes bytes into a Word package")
-        if (lseg ~ part && (l ~ interp || l ~ /^(sed|gsed|awk|gawk|xmllint|xmlstarlet|xml|xsltproc|cat|head|tail|less|more|tee)$/)) verdict("it reads or writes a part unzipped from a Word package")
+        if (l ~ /^(sed|gsed|perl|awk|gawk)$/ && seg ~ /[ \t]-(i|pi|[a-z]*i)/ && (reach || lseg ~ part)) verdict("it edits a Word package or its parts in place")
+        if (l ~ /^(dd|truncate|xxd)$/ && reach) verdict("it writes bytes into a Word package")
+        if (lseg ~ part && (l ~ interp || l ~ /^(sed|gsed|awk|gawk|xmllint|xmlstarlet|xml|xsltproc|cat|head|tail|less|more|tee|type|get-content|gc|set-content|sc|out-file)$/)) verdict("it reads or writes a part unzipped from a Word package")
         if (lseg ~ (">[ \t]*[^ \t]*" part)) verdict("it writes a part of a Word package")
     }
     if (haspkg && text ~ ziplib) verdict("it reads or writes a Word package as a zip file")

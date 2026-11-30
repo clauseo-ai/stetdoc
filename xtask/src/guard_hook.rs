@@ -106,6 +106,16 @@ const ALLOWED: &[&str] = &[
     "ls *.docx | sed 's/\\.docx$//'",
     "pip install requests",
     "npm install docx-preview",
+    "timeout 30 cargo test",
+    "bash -c 'ls -la'",
+    "cmd /c dir",
+    "echo report.docx",
+    "python3 s.py *",
+    "tar czf out.tgz *",
+    "bash -c 'stetdoc view a.docx | python3 -c \"import sys\"'",
+    "f=notes.txt; python3 s.py \"$f\"; ls a.docx",
+    "echo ${#names}; ls",
+    "uv run pytest -k docx",
 ];
 
 /// Bash commands the hook blocks: archive tools, scripts, converters and in-place editors on a package or its parts.
@@ -152,6 +162,61 @@ const BLOCKED: &[&str] = &[
     "echo '<w:p/>' > /tmp/x/word/document.xml",
     "dd if=/dev/zero of=a.docx bs=1 count=1 conv=notrunc",
     "stetdoc view a.docx; unzip -l a.docx",
+    // The program as Windows and macOS find it: any case, a directory with either slash, a drive and an extension.
+    "python.exe -c \"print(open('a.docx','rb').read())\"",
+    "C:/Python312/python.exe s.py a.docx",
+    "C:\\Python312\\python.exe s.py a.docx",
+    "PYTHON s.py a.docx",
+    "unzip.exe a.docx",
+    // Wrappers, and the scripts that shells and runners are given.
+    "timeout 30 python s.py a.docx",
+    "nice -n 10 python3 s.py a.docx",
+    "uv run python s.py a.docx",
+    "cmd /c \"python s.py a.docx\"",
+    "cmd.exe /C python s.py a.docx",
+    "bash -c 'cd x && python s.py a.docx'",
+    "sh -c \"bash -c 'python s.py a.docx'\"",
+    "eval \"python s.py a.docx\"",
+    "pwsh -Command \"python s.py a.docx\"",
+    "bash <<'EOF'\npython s.py a.docx\nEOF",
+    // A package that reaches the script through a pipe, a variable, a substitution or a glob.
+    "echo a.docx | xargs python s.py",
+    "cat a.docx | python3 s.py",
+    "f=a.docx; python s.py \"$f\"",
+    "export F=a.docx; python s.py \"${F}\"",
+    "for f in *.d*; do python s.py \"$f\"; done",
+    "python s.py $(ls *.docx)",
+    "python s.py *.doc?",
+    "python s.py *.do[c]x",
+    "python s.py \"a.do\"\"cx\"",
+];
+
+/// PowerShell commands the hook blocks, as the PowerShell tool sends them.
+const BLOCKED_POWERSHELL: &[&str] = &[
+    "python s.py a.docx",
+    "& python s.py a.docx",
+    "C:\\Python312\\python.exe s.py \"C:\\Users\\me\\a.docx\"",
+    "Start-Process python -ArgumentList \"s.py a.docx\"",
+    "Start-Process -FilePath python.exe -ArgumentList 's.py','a.docx' -Wait",
+    "iex \"python s.py a.docx\"",
+    "Invoke-Expression 'python s.py a.docx'",
+    "Invoke-Command { python s.py a.docx }",
+    "Invoke-Command -ScriptBlock { python s.py a.docx }",
+    "Get-ChildItem *.docx | ForEach-Object { python s.py $_ }",
+    "$f = \"a.docx\"; python s.py $f",
+    "foreach ($f in Get-ChildItem *.docx) { python s.py $f }",
+    "Expand-Archive a.docx -DestinationPath x",
+    "Get-Content x\\word\\document.xml",
+];
+
+/// PowerShell commands the hook allows.
+const ALLOWED_POWERSHELL: &[&str] = &[
+    "stetdoc view \"C:\\Users\\me\\a.docx\"",
+    "Get-ChildItem *.docx",
+    "Copy-Item a.docx b.docx",
+    "python analyse.py data.csv",
+    "Invoke-Command { Get-ChildItem }",
+    "Write-Output \"done\" # python s.py a.docx",
 ];
 
 #[test]
@@ -177,6 +242,23 @@ fn the_guard_blocks_other_ways_into_a_word_package() {
     }
 }
 
+fn powershell(command: &str) -> Value {
+    let mut input = bash(command);
+    input["tool_name"] = json!("PowerShell");
+    input
+}
+
+#[test]
+fn the_guard_reads_powershell() {
+    for command in BLOCKED_POWERSHELL {
+        assert_eq!(run(&powershell(command), false, &[]).0, 2, "allowed {command:?}");
+    }
+    for command in ALLOWED_POWERSHELL {
+        let (code, err) = run(&powershell(command), false, &[]);
+        assert_eq!(code, 0, "blocked {command:?}: {err}");
+    }
+}
+
 #[test]
 fn the_guard_blocks_writing_a_package_as_text_and_allows_other_files() {
     let blocked = [
@@ -199,6 +281,12 @@ fn the_guard_blocks_writing_a_package_as_text_and_allows_other_files() {
             "Edit",
             "/tmp/fix.js",
             "const JSZip = require('jszip'); load('a.docx')",
+        ),
+        file_tool("Write", "C:\\Users\\me\\x\\word\\document.xml", "<w:p/>"),
+        file_tool(
+            "Write",
+            "C:\\Users\\me\\AppData\\Local\\Temp\\fix.py",
+            "import zipfile\nzipfile.ZipFile('a.docx')\n",
         ),
     ];
     for input in &blocked {

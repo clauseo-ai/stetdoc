@@ -175,15 +175,27 @@ It blocks:
 - copying a Word file to a `.zip` name, `sed -i` or `perl -i` on a Word file or an unzipped part, and `dd` or `xxd` on a
   Word file;
 - reading or writing an unzipped part (`word/*.xml`, `document.xml`, `[Content_Types].xml`) with a script, `sed`, `awk`,
-  `cat`, `xmllint` or a redirection;
-- the Write, Edit, MultiEdit and NotebookEdit tools on a Word file or an unzipped part, and a script written to `/tmp` that
-  takes a Word file apart.
+  `cat`, `Get-Content`, `xmllint` or a redirection;
+- the Write, Edit, MultiEdit and NotebookEdit tools on a Word file or an unzipped part, and a script written to a
+  temporary folder (`/tmp`, or `AppData\Local\Temp` on Windows) that takes a Word file apart.
+
+It reads a program's name as the system finds it, so `PYTHON`, `python.exe`, `C:\Python312\python.exe` and `unzip.exe`
+are `python` and `unzip`. It looks through wrappers that run the rest of their words as a command (`env`, `sudo`,
+`timeout`, `nice`, `xargs`, `uv run`, `Start-Process` and the like), and it cuts the script that a shell or runner is
+given into commands of its own, three deep: `sh -c`, `bash -c`, `cmd /c`, `pwsh -Command`, `eval`, `iex`,
+`Invoke-Expression`, a here-document fed to a shell, and PowerShell script blocks such as `Invoke-Command { }` and
+`ForEach-Object { }`. A script counts as run on a Word file when the file reaches it in the same tool call: named in
+its command, even with quotes inside the name, sent to it through a pipe (`echo a.docx | xargs python`), held in a
+variable this call sets (`f=a.docx; python s.py "$f"`, `$f = "a.docx"`, a `for` loop over Word files), given by a
+`$( )` substitution, or matched by a glob that singles out Word files (`*.doc?`, `*.d*`, but not `*`).
 
 It allows every `stetdoc` command, whatever its arguments or here-document say, and commands that only list, copy, move,
 hash or open a Word file (`ls`, `cp`, `mv`, `shasum`, `open`, `file`, `rm`). `git` and `gh` commands are not checked,
-because their messages are prose. When it is unsure, it allows: it reads the command, not what a script file holds, so a
-script written earlier inside the project and run without naming a Word file passes. `STETDOC_GUARD=off` in Claude Code's
-environment turns it off.
+because their messages are prose. When it is unsure, it allows. It reads the command, not what the shell will make of
+it, so it cannot see a Word file named only in a variable set by an earlier tool call, in a script file written earlier
+inside the project, or in an encoded command (`pwsh -EncodedCommand`). The guard stops an agent from reaching for the
+package by habit. It is not a sandbox: to keep an agent away from a file for certain, use file permissions or an
+operating-system sandbox. `STETDOC_GUARD=off` in Claude Code's environment turns it off.
 
 Without the plugin, add the hook to a skill install: save the script, then add it to `~/.claude/settings.json` (or a
 project's `.claude/settings.json`). `stetdoc init --agent claude-code` points here.

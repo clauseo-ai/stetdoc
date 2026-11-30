@@ -5,6 +5,20 @@ All notable changes to stetdoc are recorded here. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html) from 1.0.0. Releases before
 1.0.0 may change the interface between minor versions.
 
+## [Unreleased]
+
+### Fixed
+
+- The Claude Code guard hook read a program's name exactly as typed, so `python.exe`, `C:/Python312/python.exe`,
+  `PYTHON` and `unzip.exe` on a Word file went through. It now reads the name as Windows and macOS find it: any case,
+  either slash, a drive and a Windows extension.
+- The guard did not look inside wrappers, so `cmd /c "python ... a.docx"`, `bash -c '...'`, `timeout 30 python ...`,
+  `echo a.docx | xargs python ...`, and in PowerShell `Start-Process`, `iex` and `Invoke-Command { }`, went through. It
+  now looks through wrappers, cuts the script that `sh -c`, `cmd /c`, `pwsh -Command`, `eval`, `iex` and script blocks
+  are given into commands of its own, and counts a Word file that reaches a script through a pipe, a variable set in
+  the same tool call, a substitution or a glob such as `*.doc?`. [docs/agents.md](docs/agents.md#the-claude-code-guard-hook)
+  says what it still cannot see. Thanks to the user who reported both gaps.
+
 ## [0.9.4] - 2026-11-18
 
 ### Added

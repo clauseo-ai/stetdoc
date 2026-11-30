@@ -339,7 +339,9 @@ path. The permissions are kept, the owner is not, and a read-only file is refuse
 rename; other systems cannot sync a folder, so there the rename is as durable as the file system makes it. A saved
 document opens in a new ref namespace, so the receipt's base is the written file's: the next batch can start from
 it without a view. When the edit added or removed blocks, the written file numbers them again, so the receipt has no
-base and its `next` says to view the file. A batch from before the write is stale, as the second command shows.
+base and its `next` says to view the file. A receipt's refs hold only while it has a base, so then it carries no refs for
+the blocks it added: `added` is empty, `added_count` says how many there are, and the text shows them as `new:`. A batch
+from before the write is stale, as the second command shows.
 
 ```console
 $ stetdoc edit contract.docx --in-place --author "Jane Doe" --ops batch.txt

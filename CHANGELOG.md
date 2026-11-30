@@ -20,6 +20,12 @@ All notable changes to stetdoc are recorded here. The format follows
   `paragraph`, was ignored. It is now refused as `invalid_payload`, and the message names the entry. The operations
   reference lists the names `clear` takes: the friendly field names, such as `bold`, and the element names, such as `b`
   (#31).
+- An edit of a .docx that added blocks gave a receipt with no base whose `added` still held the refs from before the
+  write, which name other paragraphs in the written file. Such a receipt now carries no refs for the blocks it added:
+  `added` is empty, `added_count` says how many there are, and the text shows them as `new:` (#38).
+- The operations reference now says that a receipt's refs hold only while it has a base, that the matches of `find` are
+  counted from the left without overlap, that a view line drops trailing spaces while offsets count them, and which
+  stories and containers have refs: text box paragraphs have none in 1.0 (#38).
 
 ## [0.9.5] - 2026-11-30
 

@@ -4,6 +4,13 @@
 
 There are 20 operations. A batch names the base token it was written against and lists operations, which apply completely or not at all. Every operation is a JSON object with an `op` field, and an unknown field is refused. A range inside a paragraph is `find` (which must match once, or `occurrence` says which match) or `start` and `end` (offsets in the paragraph's Final text, in Unicode scalar values unless the edit asks for UTF-16 units), or nothing for the whole paragraph.
 
+## Refs, matches and offsets
+
+- **Which blocks have refs.** The paragraphs, tables and rows of every story have refs: the body, the headers and footers, the footnotes and endnotes, and the comments. So do the blocks inside a table cell, a block-level content control, custom XML and a revision wrapper, which are walked through. A block-level `mc:AlternateContent` is walked through its taken branch, the `mc:Choice` that stetdoc understands or else the `mc:Fallback`. One inside a run holds a drawing or a text box, which the view shows as an object. The paragraphs of a text box have no refs in 1.0: the view shows its text read-only inside its paragraph's `{object box ...}`, and an edit inside one is `unsupported`.
+- **A receipt's refs hold only while it has a base.** On a working copy they always do. An edit of a .docx that adds or removes blocks writes a file that numbers its blocks again when it is opened, so its receipt has no base (`null` in JSON), and it carries no refs for the blocks it added (`added` is empty, `added_count` says how many there are, and the text shows them as `new:`). Take the next base and refs from a view of the written file.
+- **`find` and `occurrence`.** The matches of `find` are counted from the start of the paragraph's Final text, without overlap: in `aaa`, `aa` matches once, at offset 0.
+- **Offsets and the view.** A view line drops the spaces at the end of a paragraph, but offsets count them: `start` and `end` are offsets in the Final text, spaces and all.
+
 ## Block text
 
 Block text is the same batch without JSON escaping. The grammar is provisional until the format experiments settle it.

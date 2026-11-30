@@ -453,9 +453,27 @@ fn a_written_file_that_numbers_its_blocks_again_gets_no_base_and_a_next_step() {
             .starts_with("stetdoc view edited.docx ("),
         "{json}"
     );
+    // The refs minted before the write name other blocks in the written file, so the receipt does not carry them (#38).
+    assert_eq!(json["receipt"]["added"], serde_json::json!([]), "{json}");
+    assert_eq!(json["receipt"]["added_count"], 1, "{json}");
+    assert_eq!(
+        json["receipt"]["operations"][0]["added"],
+        serde_json::json!([]),
+        "{json}"
+    );
+    assert!(
+        json["receipt"]["blocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|b| b["ref"].is_null()),
+        "{json}"
+    );
     let receipt =
         text(&stetdoc(cwd, &["edit", "contract.docx", "-o", "again.docx"], &batch).stdout);
     assert_eq!(receipt_base(&receipt), None, "{receipt}");
+    assert!(receipt.contains("\n0 insert p4: "), "{receipt}");
+    assert!(receipt.contains("\nnew: "), "{receipt}");
     assert!(
         receipt.contains("\nnext: stetdoc view again.docx ("),
         "{receipt}"

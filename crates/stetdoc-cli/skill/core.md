@@ -148,6 +148,11 @@ clause, and `find` the typed number it replaces (or `at` an offset). When the cl
 reference the next time it updates fields, and a typed number goes stale. stetdoc does not refresh a reference itself,
 so after a renumbering `view` shows its old number until Word updates fields.
 
+To edit paragraphs a batch inserts, name them: in JSON an `insert` paragraph is `{"text": "...", "as": "intro"}`, and
+`split` and `row` take `as:`. A later operation writes `$intro` as its `ref`.
+
+Fill a content control showing its placeholder with a `--no-track` `replace` of exactly the placeholder text.
+
 ## Receipts and problems already in the document
 
 A receipt lists the problems your change added, if any. Problems that were already in the input are summed up in one line

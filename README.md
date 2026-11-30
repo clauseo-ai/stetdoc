@@ -48,7 +48,8 @@ stores tracked changes as XML structure. It refuses a file whose elements fall o
 and the document won't open.
 
 stetdoc checks every edit against the schema and Word's own rules before it writes a byte. A batch of edits applies
-in full or not at all. Bad input, a hostile file included, fails with a stable error code. stetdoc never panics,
+in full or not at all, and an operation can name the paragraphs and rows it creates, so one batch can insert a clause and
+format each new paragraph. Bad input, a hostile file included, fails with a stable error code. stetdoc never panics,
 hangs or touches the network.
 
 ## Fastest on every model.
@@ -216,8 +217,8 @@ stetdoc check contract.stet         # the redline pack will write, validated
 stetdoc pack contract.stet          # writes contract.edited.docx with real tracked changes
 ```
 
-Inserting paragraphs and cross-references, formatting, and accepting or rejecting revisions go to `stetdoc edit` as a
-batch of [operations](docs/reference/operations.md). [How stetdoc works](docs/concepts.md) explains working copies,
+Inserting paragraphs, rows and cross-references, formatting, filling a template's placeholders, and accepting or
+rejecting revisions go to `stetdoc edit` as a batch of [operations](docs/reference/operations.md). [How stetdoc works](docs/concepts.md) explains working copies,
 refs, base tokens and receipts. The [CLI reference](docs/reference/cli.md) lists every command and flag, such as
 `--clause`, `--range`, `--all` and `--manual`, with examples that run as tests.
 

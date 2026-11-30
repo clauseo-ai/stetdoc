@@ -153,7 +153,7 @@ export const PARTS = {
 		title: 'Word found unreadable content.',
 		body: [
 			"Every agent that edits a .docx's XML meets this dialog sooner or later. Word splits a sentence across many runs and stores tracked changes as XML structure. It refuses a file whose elements fall out of schema order. One slip in the XML and the document won't open.",
-			"stetdoc checks every edit against the schema and Word's own rules before it writes a byte. A batch of edits applies completely or not at all.",
+			"stetdoc checks every edit against the schema and Word's own rules before it writes a byte. A batch of edits applies completely or not at all, and an operation can name the paragraphs and rows it creates, so one batch can insert a clause and format each new paragraph.",
 		],
 		dialog: {
 			title: 'Microsoft Word',

@@ -20,6 +20,12 @@ All notable changes to stetdoc are recorded here. The format follows
 
 ### Fixed
 
+- A command guessed from habit got clap's nearest-spelling tip, which sent `stetdoc read` to `replace` and gave `find`
+  no tip at all. `read`, `cat`, `show` and the like are now refused with the exact `stetdoc view` command to run, and
+  `find`, `search` and `grep` with the `view --find` and `lookup` commands, built from the file and the text given. Any
+  other unknown command lists the commands, one line each, and says to run `stetdoc skills get core`. The guesses are
+  refusals and not aliases, so each task keeps one command. `stetdoc --help` now opens with the read, edit and check
+  loop.
 - The Claude Code guard hook read a program's name exactly as typed, so `python.exe`, `C:/Python312/python.exe`,
   `PYTHON` and `unzip.exe` on a Word file went through. It now reads the name as Windows and macOS find it: any case,
   either slash, a drive and a Windows extension.

@@ -1,0 +1,4 @@
+error[invalid_payload]: stetdoc has no `find` command. To find text, use `view --find`.
+next: Run: stetdoc view 'Supply Agreement.docx' --find '60 days'
+For a defined term or a cross-reference, run: stetdoc lookup 'Supply Agreement.docx' '60 days'
+Learn the loop: stetdoc skills get core

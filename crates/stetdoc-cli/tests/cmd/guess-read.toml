@@ -1,0 +1,4 @@
+# A command guessed from habit is refused with the exact command to run instead, built from the words given.
+bin.name = "stetdoc"
+args = ["read", "Supply Agreement.docx"]
+status.code = 2

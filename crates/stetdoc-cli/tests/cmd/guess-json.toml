@@ -1,0 +1,4 @@
+# With --json, the refusal of a guessed command is JSON.
+bin.name = "stetdoc"
+args = ["--json", "cat", "contract.docx"]
+status.code = 2

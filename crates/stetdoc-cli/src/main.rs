@@ -1,8 +1,9 @@
 //! The `stetdoc` command-line tool.
 //!
-//! **Owns.** Argument parsing (`cli.rs`), one file per command in `commands/`, `fsio` (the only file I/O in the project),
-//! the clock (`clock.rs`) and printing (`output.rs`). It stays thin: each command maps onto calls to `stetdoc-core`, as the
-//! table in `docs/design/cli-and-skill.md` lists, and renders and validates nothing itself.
+//! **Owns.** Argument parsing (`cli.rs`), the refusal of a first word that is not a command (`guess.rs`), one file per
+//! command in `commands/`, `fsio` (the only file I/O in the project), the clock (`clock.rs`) and printing (`output.rs`). It
+//! stays thin: each command maps onto calls to `stetdoc-core`, as the table in `docs/design/cli-and-skill.md` lists, and
+//! renders and validates nothing itself.
 //!
 //! **Invariants.**
 //! - Data goes to stdout and diagnostics to stderr. `NO_COLOR` is respected: the CLI prints no colour of its own.
@@ -23,6 +24,7 @@ mod config;
 mod fsio;
 #[cfg(test)]
 mod generated;
+mod guess;
 mod output;
 mod skill;
 mod stamp;
@@ -65,8 +67,19 @@ fn main() -> ExitCode {
 }
 
 /// What clap reports: help and the version as they are, and an argument error as `invalid_payload` (exit 2), in JSON when
-/// `--json` was given.
+/// `--json` was given. A first word that is not a command gets `guess`'s refusal, which says what to run instead.
 fn argument_error(error: &clap::Error, json: bool) -> ExitCode {
+    use clap::error::{ContextKind, ContextValue, ErrorKind};
+    if error.kind() == ErrorKind::InvalidSubcommand
+        && let Some(ContextValue::String(word)) = error.get(ContextKind::InvalidSubcommand)
+    {
+        let args: Vec<String> = std::env::args().skip(1).filter(|a| a != "--json").collect();
+        let rest = args
+            .iter()
+            .position(|a| a == word)
+            .map_or(&[][..], |at| args.get(at + 1..).unwrap_or(&[]));
+        return ExitCode::from(output::print_failure(&guess::refusal(word, rest), json));
+    }
     let code = error.exit_code();
     if code == 0 || !json {
         let _ = error.print();

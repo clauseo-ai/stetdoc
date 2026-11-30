@@ -1,0 +1,4 @@
+# Any other first word that is not a command gets the short list of commands, not clap's nearest spelling.
+bin.name = "stetdoc"
+args = ["frobnicate", "contract.docx"]
+status.code = 2

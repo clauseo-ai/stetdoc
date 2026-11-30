@@ -56,7 +56,7 @@ fn render_vocabulary(vocabulary: &[Vec<(String, bool)>]) -> String {
         let shown: Vec<String> = names
             .iter()
             .filter(|(local, text)| {
-                !text && !is_revision(local) && !(*target == "paragraph" && local == "rPr")
+                !(*text || is_revision(local) || (*target == "paragraph" && local == "rPr"))
             })
             .map(|(local, _)| format!("`{local}`"))
             .collect();

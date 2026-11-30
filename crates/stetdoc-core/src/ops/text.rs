@@ -5,13 +5,13 @@
 
 use super::context::{Context, Done};
 use super::manual;
+use super::names::Refs;
 use super::quotes;
 use super::target::{self, Within, warning};
 use crate::api::error::{ErrorCode, StetError};
 use crate::api::op::{DeleteOp, MergeOp, ReplaceOp, SplitOp};
 use crate::api::options::Quotes;
 use crate::api::view::{Mode, Warning, WarningCode};
-use crate::refs::BaseToken;
 use crate::revisions::compiler::Compiler;
 use crate::revisions::outcome::Effect;
 use crate::state::Tx;
@@ -105,7 +105,7 @@ fn no_change(tx: &Tx<'_>, key: &BlockKey, what: &str) -> Warning {
 pub(super) fn replace(
     c: &mut Compiler<'_, '_>,
     cx: &Context<'_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &ReplaceOp,
 ) -> Result<Done, StetError> {
     let key = target::block(c.tx(), base, &op.r#ref)?;
@@ -144,6 +144,13 @@ pub(super) fn replace(
         (&old, &op.with, before),
         &mut done.warnings,
     );
+    // Exactly the placeholder of a content control that shows one: an untracked replacement fills it (decision 0029).
+    if let Some(effect) =
+        c.fill_placeholder(&key, found.range.clone(), &with, cx.markup.is_manual())?
+    {
+        done.effects.push(effect);
+        return Ok(done);
+    }
     let effects = manual::text(c, cx, &key, found.range, &with, &mut done.marked)?;
     if effects.iter().all(Effect::is_empty) {
         done.warnings
@@ -157,7 +164,7 @@ pub(super) fn replace(
 pub(super) fn delete(
     c: &mut Compiler<'_, '_>,
     cx: &Context<'_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &DeleteOp,
 ) -> Result<Done, StetError> {
     let key = target::block(c.tx(), base, &op.r#ref)?;
@@ -273,7 +280,7 @@ fn paragraphs_between(
 fn delete_through(
     c: &mut Compiler<'_, '_>,
     cx: &Context<'_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &DeleteOp,
     first: &BlockKey,
     to: &str,
@@ -389,7 +396,7 @@ fn delete_in_one(
 pub(super) fn split(
     c: &mut Compiler<'_, '_>,
     cx: &Context<'_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &SplitOp,
 ) -> Result<Done, StetError> {
     let key = target::block(c.tx(), base, &op.r#ref)?;
@@ -419,7 +426,12 @@ pub(super) fn split(
             ));
         }
     };
-    done.effects.push(c.split_block(&key, at)?);
+    let effect = c.split_block(&key, at)?;
+    // The name goes with the new paragraph the cut made (decision 0030).
+    if let (Some(name), Some(made)) = (&op.r#as, effect.new_blocks.first()) {
+        done.named.push((name.clone(), made.clone()));
+    }
+    done.effects.push(effect);
     Ok(done)
 }
 
@@ -451,7 +463,7 @@ fn next_paragraph(tx: &Tx<'_>, key: &BlockKey) -> Option<BlockKey> {
 pub(super) fn merge(
     c: &mut Compiler<'_, '_>,
     _cx: &Context<'_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &MergeOp,
 ) -> Result<Done, StetError> {
     let first = target::block(c.tx(), base, &op.r#ref)?;

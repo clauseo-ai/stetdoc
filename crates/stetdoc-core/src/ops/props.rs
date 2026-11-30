@@ -7,13 +7,13 @@
 //! properties are the body's own `w:sectPr`, which no paragraph holds, so under a scope `set` on it is `scope_violation`.
 
 use super::context::{Context, Done, SideEffect};
+use super::names::Refs;
 use super::props_typed;
 use super::target::{self, Within, warning};
 use super::units;
 use crate::api::error::{ErrorCode, StetError};
 use crate::api::op::{FormatOp, ListOp, ParagraphOp, PropSet, SetOp, StyleOp};
 use crate::api::view::WarningCode;
-use crate::refs::BaseToken;
 use crate::revisions::compiler::Compiler;
 use crate::revisions::types::{PropEdit, PropElement, PropTarget};
 use crate::state::Tx;
@@ -104,7 +104,8 @@ fn clear_names(ns: &str, names: &[String]) -> Result<Vec<(String, String)>, Stet
 
 /// True for an element that records a revision, which only the compiler writes and only `accept` and `reject` remove: the text
 /// and mark insertions and deletions, the moves and their ranges, every `*PrChange`, `tblGridChange`, `numberingChange`, the cell
-/// insertions, deletions and merges, and the custom XML ranges of a revision.
+/// insertions, deletions and merges, and the custom XML ranges of a revision. `xtask/src/opspec.rs` leaves the same names out
+/// of the list of names `set` takes, so a change here is made there too.
 fn is_revision(local: &str) -> bool {
     matches!(
         local,
@@ -191,6 +192,8 @@ pub(super) fn apply(
     guard(target, edit, c.tracked(), what)?;
     let effect = c.set_props(target, edit)?;
     let mut done = Done::naming(&[named]);
+    // A call that left its container's XML as it was has an empty effect (`revisions/props.rs`): the package stays
+    // byte-identical, and the operation says so as an identity `replace` does (issue #31).
     if effect.is_empty() {
         done.warnings.push(warning(
             WarningCode::NoChange,
@@ -198,6 +201,7 @@ pub(super) fn apply(
             Some(named),
             format!("{what} changed nothing: the properties already read that way."),
         ));
+        return Ok(done);
     }
     done.effects.push(effect);
     Ok(done)
@@ -243,7 +247,7 @@ fn section(tx: &Tx<'_>, n: u32) -> Result<(Option<BlockKey>, std::sync::Arc<str>
 pub(super) fn set(
     c: &mut Compiler<'_, '_>,
     cx: &Context<'_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &SetOp,
 ) -> Result<Done, StetError> {
     let within = Within {
@@ -382,7 +386,7 @@ fn body_key(tx: &Tx<'_>, part: &std::sync::Arc<str>) -> Result<BlockKey, StetErr
 pub(super) fn format(
     c: &mut Compiler<'_, '_>,
     cx: &Context<'_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &FormatOp,
 ) -> Result<Done, StetError> {
     let key = target::block(c.tx(), base, &op.r#ref)?;
@@ -406,7 +410,7 @@ pub(super) fn format(
 /// `paragraph`: paragraph formatting.
 pub(super) fn paragraph(
     c: &mut Compiler<'_, '_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &ParagraphOp,
 ) -> Result<Done, StetError> {
     let key = target::block(c.tx(), base, &op.r#ref)?;
@@ -468,7 +472,7 @@ pub(super) fn style_id(tx: &Tx<'_>, kind: StyleKind, given: &str) -> Result<Stri
 /// `style`: the paragraph style.
 pub(super) fn style(
     c: &mut Compiler<'_, '_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &StyleOp,
 ) -> Result<Done, StetError> {
     let key = target::block(c.tx(), base, &op.r#ref)?;
@@ -521,7 +525,7 @@ fn numbering_part(tx: &Tx<'_>) -> Option<String> {
 /// `list`: a list level, a restart at a number, or no list.
 pub(super) fn list(
     c: &mut Compiler<'_, '_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &ListOp,
 ) -> Result<Done, StetError> {
     let key = target::block(c.tx(), base, &op.r#ref)?;

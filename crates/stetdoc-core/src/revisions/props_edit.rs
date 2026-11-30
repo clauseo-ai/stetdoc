@@ -9,9 +9,10 @@ use super::errors::invalid;
 use super::names::{is_w, is_word_ns, wns};
 use super::policy::is_change_tracking;
 use super::tree_ops::{child_element_ids, create_w, detach, insert};
-use super::types::PropEdit;
+use super::types::{PropEdit, PropTarget};
 use crate::api::error::StetError;
 use crate::schema::{Ctx, Fit, PartKind, Prefer, ctx_at, insert_in_order, reorder};
+use crate::state::{PartId, Tx};
 use crate::xml::{NodeId, NodeRef, SpanTree};
 
 /// The kind of part a tree is, from its root element.
@@ -155,6 +156,52 @@ pub(super) fn restore_order(tree: &mut SpanTree, container: NodeId) -> Result<()
 /// True if the child element `n` has the expanded name (namespace URI, local name).
 fn named(n: &NodeRef<'_>, ns: &str, local: &str) -> bool {
     n.is_element() && n.local_name() == local && n.namespace() == ns
+}
+
+/// True when applying the edit to the container would leave it as it is: nothing that `clear` names is there, and each
+/// element of `set` is there once, the same. `None` is a container that is not there yet, which only a `set` changes.
+pub(super) fn leaves_as_is(tree: &SpanTree, container: Option<NodeId>, edit: &PropEdit) -> bool {
+    let Some(container) = container else {
+        return edit.set.is_empty();
+    };
+    let of = |ns: &str, local: &str| -> Vec<NodeRef<'_>> {
+        let ns = super::names::in_part(tree, ns);
+        tree.node_ref(container)
+            .child_elements()
+            .filter(|c| named(c, &ns, local))
+            .collect()
+    };
+    if edit
+        .clear
+        .iter()
+        .any(|(ns, local)| !of(ns, local).is_empty())
+    {
+        return false;
+    }
+    edit.set
+        .iter()
+        .all(|el| match of(&el.ns, &el.local).as_slice() {
+            [one] => canon(one) == canon_of(tree, el),
+            _ => false,
+        })
+}
+
+/// The canonical form of an element to set, as `canon` gives it once it is written in the part.
+fn canon_of(tree: &SpanTree, el: &super::types::PropElement) -> String {
+    let mut attrs: Vec<String> = el
+        .attrs
+        .iter()
+        .map(|(ns, local, value)| format!("{}|{local}={value}", super::names::in_part(tree, ns)))
+        .collect();
+    attrs.sort();
+    let kids: Vec<String> = el.children.iter().map(|c| canon_of(tree, c)).collect();
+    format!(
+        "<{}|{} {} {}>",
+        super::names::in_part(tree, &el.ns),
+        el.local,
+        attrs.join(" "),
+        kids.join("")
+    )
 }
 
 /// Applies a property edit to a container: removes the children named in `clear`, replaces or adds the
@@ -350,4 +397,79 @@ pub(super) fn ensure_chain(
         };
     }
     Ok((cur, made))
+}
+
+/// The element whose XML a property edit of the target can change: the paragraph of a run, mark, paragraph or section target,
+/// the table, the row of a row or cell, and the body's own `w:sectPr`.
+pub(super) fn container_of(
+    tx: &Tx<'_>,
+    target: &PropTarget,
+) -> Result<Option<(PartId, NodeId)>, StetError> {
+    let view = tx.parts();
+    let key = match target {
+        PropTarget::Run { block, .. }
+        | PropTarget::ParagraphMark { block }
+        | PropTarget::Paragraph { block }
+        | PropTarget::Section { block } => block,
+        PropTarget::Table { table } => table,
+        PropTarget::Row { row } | PropTarget::Cell { row, .. } => row,
+        PropTarget::BodySection { part } => {
+            let Some(id) = view.id(part) else {
+                return Ok(None);
+            };
+            let tree = view.tree(id)?;
+            let sect = tree
+                .root()
+                .child_elements()
+                .find(|c| c.local_name() == "body")
+                .and_then(|b| b.child_elements().find(|c| c.local_name() == "sectPr"));
+            return Ok(sect.map(|s| (id, s.id())));
+        }
+    };
+    Ok(view.id(key.part()).map(|id| (id, key.node())))
+}
+
+/// The XML of the target's container as names, attributes and text, in document order: equal before and after a call exactly
+/// when the call left the container as it was. `None` when there is no container.
+pub(super) fn signature(tx: &Tx<'_>, target: &PropTarget) -> Result<Option<Vec<u8>>, StetError> {
+    let Some((part, node)) = container_of(tx, target)? else {
+        return Ok(None);
+    };
+    let view = tx.parts();
+    let tree = view.tree(part)?;
+    let mut out: Vec<u8> = Vec::new();
+    // `None` closes the element opened before it.
+    let mut stack: Vec<Option<NodeRef<'_>>> = vec![Some(tree.node_ref(node))];
+    while let Some(next) = stack.pop() {
+        let Some(n) = next else {
+            out.push(b'>');
+            continue;
+        };
+        if !n.is_element() {
+            out.push(b'"');
+            out.extend_from_slice(n.text().as_bytes());
+            continue;
+        }
+        out.push(b'<');
+        out.extend_from_slice(n.namespace().as_bytes());
+        out.push(b' ');
+        out.extend_from_slice(n.local_name().as_bytes());
+        let mut attrs: Vec<(&str, &str, &[u8])> = n
+            .attrs()
+            .map(|a| (a.namespace(), a.local_name(), a.raw_value()))
+            .collect();
+        attrs.sort_unstable();
+        for (ns, local, value) in attrs {
+            out.push(b' ');
+            out.extend_from_slice(ns.as_bytes());
+            out.push(b' ');
+            out.extend_from_slice(local.as_bytes());
+            out.push(b'=');
+            out.extend_from_slice(value);
+        }
+        stack.push(None);
+        let children: Vec<NodeRef<'_>> = n.children().collect();
+        stack.extend(children.into_iter().rev().map(Some));
+    }
+    Ok(Some(out))
 }

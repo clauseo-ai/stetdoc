@@ -31,7 +31,9 @@ compiler before the code existed, and section 11 lists where the code differs fr
    one enum variant, one table entry and one file in `ops/`.
 3. **A batch is written blind and always names its base token** (2.2, 3.5). The token is a required field, an empty
    batch is `invalid_payload`, in a working copy too, as the `refs-and-state` design requires. Every operation sees the effect of the earlier ones, and
-   no operation can name a block that an earlier operation of the batch created.
+   no ref can name a block that an earlier operation of the batch created. An operation that creates blocks may name them with `as`,
+   and a later operation names them as `$name` (`ops/names.rs`, [decision 0030](../decisions/0030-batch-local-names.md)): a name is
+   the batch's own, bound to its block, and it never reaches an input ref.
 4. **Text offsets are Unicode scalar values in the block's Final text by default, UTF-16 units on request, and `find` comes
    first** (2.2). The core owns the conversion: `Edit::offsets(OffsetUnit::Utf16)` makes it count as JavaScript does, so
    napi ships no helper. An agent never counts characters, because the view escapes invisible ones. `find` must be unique, or
@@ -42,8 +44,9 @@ compiler before the code existed, and section 11 lists where the code differs fr
    as it was. **A dry run is the same path** and drops the state it committed instead of installing it, so its receipt is
    the real one apart from `dry_run`, the base (the current one) and the refs of new blocks, which a dry run never issues.
 6. **The scope guard compares what the batch touched, what each operation targeted and which parts it changed with the
-   scope** (3.3). `accept` and `reject` by `all` or by author are narrowed to the revisions in the scope's blocks, an id outside
-   it is `scope_violation`, and a changed part that no operation declared (`styles.xml`, `numbering.xml`, the body's last
+   scope** (3.3). `accept` and `reject` by `all` or by author are narrowed to the revisions in the scope's blocks and the
+   revisions the batch's earlier operations made in the blocks they created or own, an id outside them is `scope_violation`,
+   a touched block whose XML is the base's is not counted, and a changed part that no operation declared (`styles.xml`, `numbering.xml`, the body's last
    section) is refused. The comments story is ignored for touches, containment follows the block tree, a scope may name a
    range of refs, and the last section of the body, which belongs to no paragraph, cannot be edited under a scope.
 7. **The receipt is data with a rendering** (4). It carries one result for each operation, the revisions the batch wrote
@@ -203,7 +206,7 @@ and not as a `#[serde(flatten)]` struct, because serde cannot refuse an unknown 
 | `style` | **ref**, **style** (a style name or id) | the paragraph style | `w:pPrChange` | yes |
 | `list` | **ref**, one of `level`, `restart` (a number), `remove` | list level, restart at a number, or no list | `w:pPrChange` | yes |
 | `set` | **props**, `clear`, `target`, `ref`, `section`, `cell`, Within | any schema property on a paragraph, run, mark, section, table, row or cell | the matching `*PrChange` | yes |
-| `row` | **ref** (a row), **action** (`insert` or `delete`), `place`, `cells` | inserts a row with the given cell texts, or deletes the row | `w:trPr/w:ins`, `w:trPr/w:del` | yes |
+| `row` | **ref** (a row), **action** (`insert` or `delete`), `place`, `cells` | inserts a row with the given cell texts or paragraphs ([decision 0027](../decisions/0027-paragraphs-in-a-new-rows-cells.md)), or deletes the row | `w:trPr/w:ins`, `w:trPr/w:del` | yes |
 | `xref` | **ref**, **to** (the target), one of `find` (with `occurrence`) and `at`, `show`, `link` | a `REF` field to the target paragraph in place of `find`'s text or at `at`, and a hidden `_Ref` bookmark in the target unless one is there (decision 0025) | `w:ins`, `w:del`; the bookmark untracked | yes |
 | `comment` | **ref**, **text**, Within, `initials` | a new comment anchored to the range or the paragraph | comment parts, never tracked | no |
 | `reply` | **comment**, **text** | a reply to a thread | never tracked | no |
@@ -217,7 +220,8 @@ and not as a `#[serde(flatten)]` struct, because serde cannot refuse an unknown 
 Notes on the table:
 
 - **`set` is the generic setter.** `props` is a list of `{ name, val, attrs, children }`, a property element by its local name
-  (`spacing`, `jc`, `ind`; a `w:` prefix is accepted). `target` defaults from the ref: `p` is a paragraph (a run when a
+  (`spacing`, `jc`, `ind`; a `w:` prefix is accepted). It may be empty or left out when `clear` names what to remove, which is
+  how a paragraph mark's run properties are emptied ([decision 0026](../decisions/0026-a-set-that-only-clears.md)). `target` defaults from the ref: `p` is a paragraph (a run when a
   range is given), `t` a table, `r` a row (a cell when `cell` is given, 1-based). `target: "section"` takes `section: 3`, the
   number `inspect sections` shows. The values take human units (2.7). **No property operation writes or removes revision markup**: a
   name in `props`, in their children or in `clear` that is `ins`, `del`, `moveFrom`, `moveTo`, a move range, a `*PrChange`, `tblGridChange`,
@@ -225,6 +229,11 @@ Notes on the table:
   The mark's `w:rPr` is the `mark` target's, never part of a paragraph's set. **In a tracked edit**, a property that the container's
   `*PrChange` snapshot cannot hold is `invalid_payload`: a section break (`w:sectPr` in a `w:pPr`) is added only by an untracked edit in 1.0,
   and a section's `headerReference` and `footerReference` change only untracked. The conformance suite holds a list of such forgeries.
+  **A `clear` entry must name a property of the container** (for the typed operations, a field name or an element name): one
+  that names no property of it, such as a misspelt name or a run property in a `paragraph`'s `clear`, is `invalid_payload`
+  and names the entry. A property operation whose call leaves its container's XML as it was, a value already set or a
+  property already absent, reports `changed: false` with a `no_change` warning, and a ranged `format` whose runs already read
+  that way is not cut into runs.
 - **`format`, `paragraph` and `style` are typed sugar over `set`.** They exist because agents ask for them by name and the
   skill teaches them, and each compiles to the same `set_props`. A table in `ops/props.rs` says which elements each typed field
   writes. It follows what Word's own interface writes and is checked against the 76 scenario documents of the `revisions` census.
@@ -275,7 +284,7 @@ of its own to the document. The cross-paragraph `delete` is table 2.3 of `revisi
 | `delete` of a range | in one paragraph `replace_text(.., "")`. Across paragraphs: when `start` is 0, `delete_block` of the first, otherwise `replace_text` for its tail, then `delete_block` for each paragraph in the middle, `replace_text` or `delete_block` for the last, and at most one `merge_blocks` at the end. Only paragraphs may lie between `ref` and `to`, else `cross_block` |
 | `split`, `merge` | `split_block(block, at)`. `merge_blocks(first, second)`, where `second` defaults to the next paragraph of the same container that is not a deleted block, and a merge with none is `cross_block` |
 | `format`, `paragraph`, `style`, `list`, `set` | `set_props(target, PropEdit)`. `style` checks that the style exists, by id first and then by name ignoring case. `list level` sets `numPr`, `list restart` is `new_list_instance(num_id, ilvl, at)` and then `set_props` with the new `numId`, and `list remove` sets `numId` 0 |
-| `row` | `insert_row(anchor, place, cells)`, or `delete_block(row)` |
+| `row` | `insert_row_paragraphs(anchor, place, cells)`, or `delete_block(row)` |
 | `xref` | `insert_field(block, range, instr, result)`, then `place_markers(target, span, bookmark)` when it adds a bookmark; the result and the span come from `PartsView::xref` (`index`) |
 | `accept`, `reject` | one `resolve(tx, index, steps)` for each run of **consecutive** accept and reject operations, never moving an operation across an edit (`revisions` H4) |
 | `comment`, `reply`, `resolve`, `edit-comment`, `delete-comment` | `comments::add`, `reply`, `set_resolved`, `edit`, `delete` with the `Compiler` and the stamp (`comments-and-notes` 4) |
@@ -525,7 +534,9 @@ the scope is a promise to the person who gave it.
   operation recorded in `OpApplied::targets`: the block of a `replace`, the anchor of an `insert` (a paragraph inserted before another
   touches nothing in the anchor, shape X, so the touch list alone would miss it), both blocks of a merge, the blocks of a range `delete`, the
   anchor blocks of a comment, the paragraph that holds the reference of a `delete-note`, and the block of every `set`. A new block has no
-  ref and cannot be named in a scope, so it is covered by the anchor it was created next to. **Targets are never filtered by story.** The
+  ref and cannot be named in a scope, so it is covered by the anchor it was created next to. **A touched block whose XML is, element
+  for element, the base's is not counted** (`ops/scope.rs` `same_as_base`, issue #29): a resolver may touch the paragraph after one
+  whose deleted mark an `accept` takes and leave it as it was. **Targets are never filtered by story.** The
   comments story is ignored for touches, and by the second pass, because `comments` creates and rewrites its own paragraphs and no scope can name them (`comments-and-notes` 8).
 - **Containment follows the block tree.** A block is in scope when it or an enclosing block is named. An enclosing block is read from
   `BlockEntry::parent`, so a scope that names `t3` covers its rows and the paragraphs in their cells, and one that names `r17` covers the
@@ -548,6 +559,10 @@ the scope is a promise to the person who gave it.
 - **`accept` and `reject` are narrowed.** Resolving can change `styles.xml`, `numbering.xml` and the body's section properties, none of
   which a scope can name, so `Selector::All` and `Selector::Author` are not passed to `resolve` under a scope. `ops` calls `changes()` over the
   scope's blocks (one call for each cluster), keeps the changes of the author when one was named, and passes their ids as `Selector::Ids`.
+  **The batch's own blocks count too** (issue #29): the operations before the review were admitted by the scope, so `changes()` also runs
+  over the blocks they created or own (`Applied::new_blocks` and `OpApplied::owned`), and keeps the changes there whose ids this
+  transaction minted. An `accept` after an `insert` takes the revisions on the new paragraphs and rows, and leaves a revision that was
+  there before outside the scope.
   **A change with an element in the body's own `w:sectPr` is left out**, though `revisions` gives it to the last block of the body, and an id that names it is
   `scope_violation` with the message that the last section's properties name no paragraph. An id that is not among them is `scope_violation` ("revision #9 is not in the scope (p40..p60), or does not exist"). A change that
   reaches out of the scope (a move whose other end is outside, a deletion that spans the edge) is taken whole by the resolver, touches a block
@@ -695,7 +710,7 @@ that `reconcile` removed are listed with the comment they belonged to.
 
 | Part | From | Notes |
 |---|---|---|
-| `operations[i]` | `Applied::ops[i]` and its effects | `changed` is false when the effects are empty: `replace` with the same text, `resolve` of a resolved thread. A no-op has a `no_change` warning |
+| `operations[i]` | `Applied::ops[i]` and its effects | `changed` is false when the effects are empty: `replace` with the same text, `resolve` of a resolved thread, a `format`, `paragraph` or `set` that leaves its container's XML as it was. A no-op has a `no_change` warning |
 | `revisions`, `operations[i].revisions` | `revisions::changes(story, tree, Some(range))` over the touched and new blocks of the next state, one call for each cluster of neighbouring entries, kept to changes with an id that `Outcome::created` lists | `revisions` 6.1: a window is extended to whole changes. An id is attributed to the first operation whose `Effect::minted` holds it. An insertion that coalesced into the revision of an earlier operation is listed there, and its own operation lists none |
 | `Receipt.revisions` | the same, grouped by author | by construction one author, the stamp's. `AuthorRevisions::group` also groups the list of `Document::revisions`, for `check` of a file with nothing pending |
 | removals the agent must know | `Effect::removed_own`, `folded`, `swallowed` | the structured `OpResult.removed_own`, `folded` and `swallowed`, and the warnings `own_text_removed`, `property_change_folded`, `revision_removed_with_text`, so an operation that took an earlier change of the agent's away says so (`revisions` H2) |

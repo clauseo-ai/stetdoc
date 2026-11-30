@@ -1,7 +1,8 @@
 //! An insertion at the start or the end of a read-only inline content control (locked against editing, bound to data or
 //! showing its placeholder) lands outside the control, before or after it, tracked and then accepted, and untracked, as beside
 //! an unlocked control (issue #26), and a split there cuts outside it (decision 0021). An insertion strictly inside such a control, and an edit of its text, stay
-//! `readonly_region`. This is the edge rule fields and simple fields follow (`Compiler::check_gap`).
+//! `readonly_region`, but for an untracked replacement of exactly a placeholder, which fills it (decision 0029). This is the
+//! edge rule fields and simple fields follow (`Compiler::check_gap`).
 
 use super::tests_edit_field_ranges::{every_way, refused_both_ways, wr};
 
@@ -67,13 +68,21 @@ fn an_insertion_at_a_read_only_controls_start_or_end_lands_outside_it() {
 
 #[test]
 fn an_edit_inside_a_read_only_control_stays_refused() {
-    for (_, props) in KINDS.iter().skip(1) {
+    let exact = r#"{"op":"replace","ref":"p1","start":5,"end":10,"with":"Q"}"#;
+    for (kind, props) in KINDS.iter().skip(1) {
         let body = fixture(props);
         refused_both_ways(&body, &insert(7));
-        refused_both_ways(
-            &body,
-            r#"{"op":"replace","ref":"p1","start":5,"end":10,"with":"Q"}"#,
-        );
+        if *kind == "placeholder" {
+            // An untracked replacement of exactly the placeholder fills it (decision 0029); tracked it stays refused.
+            let mut doc = super::tests_edit_field_ranges::open(&body);
+            let e = super::tests_edit_field_ranges::edit(&mut doc, exact, true)
+                .err()
+                .unwrap();
+            assert_eq!(e.code(), crate::api::error::ErrorCode::ReadonlyRegion);
+            super::tests_edit_field_ranges::edit(&mut doc, exact, false).unwrap();
+        } else {
+            refused_both_ways(&body, exact);
+        }
         refused_both_ways(
             &body,
             r#"{"op":"replace","ref":"p1","start":4,"end":11,"with":"Q"}"#,

@@ -1,12 +1,15 @@
 //! The relationships of the hyperlinks an edit removed. A hyperlink names its address through a relationship of its part
 //! (`r:id`). When an edit removes the last element that uses a hyperlink relationship (an emptied link that went, a
 //! paragraph deleted untracked, a tracked deletion that was accepted), the relationship goes too, so the part keeps no
-//! relationship that nothing uses. A relationship that nothing used before the edit is left as it was, and so is every
-//! relationship of another type: a hyperlink's address is the only target this cleans up.
+//! relationship that nothing uses. Only an external address (`TargetMode="External"`) is cleaned up: a hyperlink relationship
+//! whose mode is `Internal`, written or left out, names a part of the package and stays (issue #42). A relationship that nothing
+//! used before the edit is left as it was, and so is every relationship of another type: a hyperlink's external address is the
+//! only target this cleans up.
 
 use super::names::{R_S, R_T};
 use crate::api::error::StetError;
 use crate::state::Tx;
+use crate::wordml::RelTarget;
 use crate::xml::SpanTree;
 use std::collections::HashSet;
 
@@ -32,8 +35,8 @@ fn in_use(tree: &SpanTree) -> HashSet<String> {
     out
 }
 
-/// Removes the hyperlink relationships of the parts `tx` edited whose last use the transaction removed: the part used them
-/// before the transaction and uses them no more. Returns the names of the relationships parts it rewrote.
+/// Removes the external hyperlink relationships of the parts `tx` edited whose last use the transaction removed: the part used
+/// them before the transaction and uses them no more. Returns the names of the relationships parts it rewrote.
 pub(crate) fn drop_unused_link_rels(tx: &mut Tx<'_>) -> Result<Vec<String>, StetError> {
     let mut rewritten = Vec::new();
     for name in tx.edited_clones() {
@@ -45,7 +48,9 @@ pub(crate) fn drop_unused_link_rels(tx: &mut Tx<'_>) -> Result<Vec<String>, Stet
             let links: Vec<String> = view
                 .rels(id)?
                 .iter()
-                .filter(|r| is_hyperlink_type(&r.rel_type))
+                .filter(|r| {
+                    is_hyperlink_type(&r.rel_type) && matches!(r.target, RelTarget::External(_))
+                })
                 .map(|r| r.id.clone())
                 .collect();
             if links.is_empty() {

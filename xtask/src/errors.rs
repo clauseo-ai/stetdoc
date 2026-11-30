@@ -201,9 +201,13 @@ pub fn generated_docs(repo: &Repo) -> Res<Vec<(&'static str, String)>> {
         crate::opspec::parse(&repo.read(crate::opspec::SPEC_FILE)?).map_err(|v| v.to_string())?;
     let findings = crate::findingspec::parse(&repo.read(crate::findingspec::SPEC_FILE)?)
         .map_err(|v| v.to_string())?;
+    let vocabulary = crate::opspec::vocabulary(&repo.root().join(crate::codegen::INPUT_DIR))?;
     Ok(vec![
         (REFERENCE, render_reference(&specs)),
-        (crate::opspec::REFERENCE, crate::opspec::render(&ops)),
+        (
+            crate::opspec::REFERENCE,
+            crate::opspec::render(&ops, &vocabulary),
+        ),
         (
             crate::findingspec::REFERENCE,
             crate::findingspec::render(&findings),
@@ -225,11 +229,15 @@ pub fn check_generated(repo: &Repo) -> Res<Vec<Violation>> {
         Ok(findings) => findings,
         Err(problem) => return Ok(vec![problem]),
     };
+    let vocabulary = crate::opspec::vocabulary(&repo.root().join(crate::codegen::INPUT_DIR))?;
     Ok(compare_generated(
         repo,
         &[
             (REFERENCE, render_reference(&specs)),
-            (crate::opspec::REFERENCE, crate::opspec::render(&ops)),
+            (
+                crate::opspec::REFERENCE,
+                crate::opspec::render(&ops, &vocabulary),
+            ),
             (
                 crate::findingspec::REFERENCE,
                 crate::findingspec::render(&findings),
@@ -436,6 +444,19 @@ mod tests {
         ));
     }
 
+    /// Copies a directory and everything below it.
+    fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).expect("mkdir");
+        for entry in std::fs::read_dir(from).expect("read dir").flatten() {
+            let target = to.join(entry.file_name());
+            if entry.path().is_dir() {
+                copy_dir(&entry.path(), &target);
+            } else {
+                std::fs::copy(entry.path(), target).expect("copy");
+            }
+        }
+    }
+
     #[test]
     fn a_stale_or_missing_generated_file_fails() {
         let specs = real();
@@ -453,6 +474,12 @@ mod tests {
             (crate::opspec::SPEC_FILE, &spec_source),
             (crate::findingspec::SPEC_FILE, &finding_source),
         ]);
+        // The operations reference lists the `set` vocabulary from the pinned schema input.
+        let real = Repo::discover().expect("repo");
+        copy_dir(
+            &real.root().join(crate::codegen::INPUT_DIR),
+            &repo.root().join(crate::codegen::INPUT_DIR),
+        );
         let expected = generated_docs(&repo).expect("render");
         let missing = compare_generated(&repo, &expected);
         assert_eq!(missing.len(), 3);

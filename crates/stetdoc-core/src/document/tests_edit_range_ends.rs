@@ -20,13 +20,21 @@ fn wr(text: &str) -> String {
 /// A document whose first paragraph is `p1`, followed by a plain paragraph, with the relationship `rIdLink` to an external
 /// address.
 fn open(p1: &str) -> Document {
+    open_with(
+        p1,
+        r#"Target="https://example.com/terms" TargetMode="External""#,
+    )
+}
+
+/// The same, with `rIdLink` given by its target and its mode.
+fn open_with(p1: &str, target: &str) -> Document {
     let body = format!("<w:p>{p1}</w:p><w:p>{}</w:p>", wr("Unrelated paragraph."));
     let doc = parts::Doc::new()
         .root_attrs(&format!(r#" xmlns:r="{NS_R}""#))
         .body(&body)
         .bytes();
     let rels = format!(
-        "{DECL}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rIdLink\" Type=\"{NS_R}/hyperlink\" Target=\"https://example.com/terms\" TargetMode=\"External\"/></Relationships>"
+        "{DECL}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rIdLink\" Type=\"{NS_R}/hyperlink\" {target}/></Relationships>"
     );
     let mut entries = parts::entries_with(&doc, &parts::root_rels(), &parts::content_types());
     entries.push(Entry::new("word/_rels/document.xml.rels", rels));
@@ -380,6 +388,28 @@ fn deleting_the_paragraph_of_the_last_link_removes_its_relationship() {
     untracked(&mut doc, ops);
     assert!(!has_link_rel(&doc), "an untracked delete removes it");
     assert!(doc.check().ok, "{:?}", doc.check());
+}
+
+#[test]
+fn a_hyperlink_relationship_to_a_part_of_the_package_stays() {
+    // Issue #42: only an external address is cleaned up. `Internal`, written or left out, names a part of the package.
+    let ops = r#"{"op":"delete","ref":"p1"}"#;
+    for target in [
+        r#"Target="styles.xml" TargetMode="Internal""#,
+        r#"Target="styles.xml""#,
+    ] {
+        let mut doc = open_with(&a_link(), target);
+        run(&mut doc, ops);
+        run(&mut doc, r#"{"op":"accept","all":true}"#);
+        assert!(has_link_rel(&doc), "accepted, {target}");
+        let mut doc = open_with(&a_link(), target);
+        untracked(&mut doc, ops);
+        assert!(has_link_rel(&doc), "untracked, {target}");
+        let mut doc = open_with(&a_link(), target);
+        untracked(&mut doc, r#"{"op":"delete","ref":"p1","start":5,"end":19}"#);
+        assert!(!main_xml(&doc).contains("w:hyperlink"));
+        assert!(has_link_rel(&doc), "the link's text, {target}");
+    }
 }
 
 #[test]

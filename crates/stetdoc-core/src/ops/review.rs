@@ -1,8 +1,9 @@
 //! `accept` and `reject`: which revisions, and the step that resolves them (design `document-and-ops.md` 2.3 and 3.3).
 //!
 //! A run of consecutive accepts and rejects is one call of `resolve`, and never moves across an edit. Under a scope, `all` and
-//! `author` are narrowed to the changes in the scope's blocks, and an id outside it is `scope_violation`, because resolving can
-//! change `styles.xml`, `numbering.xml` and the body's section properties, which no scope can name.
+//! `author` are narrowed to the changes in the scope's blocks and to the changes the batch made in the blocks it created, and
+//! an id outside them is `scope_violation`, because resolving can change `styles.xml`, `numbering.xml` and the body's section
+//! properties, which no scope can name.
 
 use super::context::Context;
 use super::scope::{InScope, changes_in_scope};
@@ -10,6 +11,8 @@ use crate::api::error::{ErrorCode, StetError};
 use crate::api::op::ReviewOp;
 use crate::revisions::types::{Action, Selector, Step};
 use crate::state::Tx;
+use crate::wordml::BlockKey;
+use std::collections::HashSet;
 
 fn invalid(message: impl Into<String>) -> StetError {
     StetError::new(ErrorCode::InvalidPayload, message)
@@ -82,12 +85,14 @@ fn selector(tx: &Tx<'_>, cx: &Context<'_>, op: &ReviewOp) -> Result<Selector, St
     }
 }
 
-/// The step of one operation. Under a scope the selector is narrowed to the changes in its blocks.
+/// The step of one operation. Under a scope the selector is narrowed to the changes in its blocks, and in the blocks that
+/// the batch's earlier operations created or own (`made`), the changes the batch made itself.
 pub(super) fn step(
     tx: &Tx<'_>,
     cx: &Context<'_>,
     op: &ReviewOp,
     action: Action,
+    made: &HashSet<BlockKey>,
 ) -> Result<Step, StetError> {
     let selector = selector(tx, cx, op)?;
     let Some(scope) = cx.scope else {
@@ -96,7 +101,7 @@ pub(super) fn step(
     let InScope {
         changes: in_scope,
         section,
-    } = changes_in_scope(tx, scope)?;
+    } = changes_in_scope(tx, scope, made)?;
     let selector = match selector {
         Selector::All => Selector::Ids(
             in_scope

@@ -198,6 +198,8 @@ mod tests_edit;
 #[cfg(test)]
 mod tests_edit_accept_own;
 #[cfg(test)]
+mod tests_edit_clear_only;
+#[cfg(test)]
 mod tests_edit_comment_ranges;
 #[cfg(test)]
 mod tests_edit_comment_tables;
@@ -228,6 +230,8 @@ mod tests_edit_insert_after;
 #[cfg(test)]
 mod tests_edit_insert_after_props;
 #[cfg(test)]
+mod tests_edit_insert_format;
+#[cfg(test)]
 mod tests_edit_last_mark;
 #[cfg(test)]
 mod tests_edit_last_mark_matrix;
@@ -238,9 +242,15 @@ mod tests_edit_manual;
 #[cfg(test)]
 mod tests_edit_merged_rows;
 #[cfg(test)]
+mod tests_edit_names;
+#[cfg(test)]
+mod tests_edit_no_change;
+#[cfg(test)]
 mod tests_edit_ops;
 #[cfg(test)]
 mod tests_edit_order;
+#[cfg(test)]
+mod tests_edit_placeholder;
 #[cfg(test)]
 mod tests_edit_plain;
 #[cfg(test)]
@@ -260,11 +270,15 @@ mod tests_edit_required;
 #[cfg(test)]
 mod tests_edit_review;
 #[cfg(test)]
+mod tests_edit_row_paragraphs;
+#[cfg(test)]
 mod tests_edit_simple_blank;
 #[cfg(test)]
 mod tests_edit_simple_fields;
 #[cfg(test)]
 mod tests_edit_simple_unfold;
+#[cfg(test)]
+mod tests_edit_text_ids;
 #[cfg(test)]
 mod tests_edit_toc;
 #[cfg(test)]
@@ -281,6 +295,8 @@ mod tests_repair;
 mod tests_scale;
 #[cfg(test)]
 mod tests_scope_frame;
+#[cfg(test)]
+mod tests_scope_review;
 #[cfg(test)]
 mod tests_tamper;
 #[cfg(test)]

@@ -58,7 +58,33 @@ pub(super) fn story_of(tx: &Tx<'_>, key: &BlockKey) -> Option<StoryKind> {
 }
 
 /// The block a ref names, as the transaction sees it: the claim is the batch's base token.
-pub(super) fn block(tx: &Tx<'_>, base: &BaseToken, text: &str) -> Result<BlockKey, StetError> {
+pub(super) fn block(
+    tx: &Tx<'_>,
+    refs: &super::names::Refs<'_>,
+    text: &str,
+) -> Result<BlockKey, StetError> {
+    super::names::block(tx, refs, text)
+}
+
+/// The block a ref of the input names, read against the base token: what a scope holds, which cannot name a block the batch
+/// creates.
+pub(super) fn input_block(
+    tx: &Tx<'_>,
+    base: &BaseToken,
+    text: &str,
+) -> Result<BlockKey, StetError> {
+    if super::names::is_name(text) {
+        return Err(StetError::new(
+            ErrorCode::InvalidPayload,
+            format!(
+                "a scope names blocks of the input, so it cannot hold the batch's name `{}`.",
+                text.trim()
+            ),
+        )
+        .with_next(
+            "Scope the block that the named one is made next to: the new block is covered by it.",
+        ));
+    }
     tx.resolve(Claim::Base(base), text)
 }
 

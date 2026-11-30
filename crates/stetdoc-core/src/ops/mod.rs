@@ -1,8 +1,8 @@
 //! Operations into compiler calls.
 //!
 //! **Owns.** One file per family of operations (resolve the refs and the range, apply the quote policy, call the compiler),
-//! dispatch, the scope and its guard, and the batch parsers (JSON and block text), which are generated from the operation
-//! specs.
+//! dispatch, the scope and its guard, the batch-local names an operation gives the blocks it creates (`names.rs`, decision
+//! 0030), and the batch parsers (JSON and block text), which are generated from the operation specs.
 //!
 //! **Interface.** `apply(&Batch, &mut Tx, &Context) -> Result<Applied, StetError>`, `Batch::{parse, to_json, to_block}`
 //! (`parse/`), `validate::batch`, `scope::{ScopeSet, guard, guard_changed}` and `planned::batch`.
@@ -17,7 +17,7 @@
 //! - Every error raised here carries the index of the operation that raised it. For an edit of files `document` turns the index
 //!   into the file and the line of `Context::origins`, and the messages of the scope guard name that line (`OpApplied::by`).
 //! - An operation sees the document as the operation before it left it: a ref, a `find` and an offset are read from the
-//!   staged text.
+//!   staged text. A ref names a block of the input; `$name` names a block an earlier operation of the batch created and named.
 //!
 //! **Depends on.** `api`, `schema`, `wordml`, `styles`, `refs`, `state`, `revisions`, `comments`, `index`.
 //!
@@ -30,6 +30,7 @@ mod comments;
 mod context;
 mod insert;
 mod manual;
+mod names;
 mod parse;
 mod planned;
 mod props;
@@ -57,6 +58,7 @@ use crate::revisions::stamp::Track;
 use crate::revisions::types::Action;
 use crate::state::Tx;
 use context::{Done, OpApplied};
+use names::Refs;
 
 pub(crate) use comments::comment_warning;
 pub(crate) use context::{Applied, Context};
@@ -135,7 +137,7 @@ fn label(op: &Op) -> String {
 fn dispatch(
     compiler: &mut Compiler<'_, '_>,
     cx: &Context<'_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &Op,
 ) -> Result<Done, StetError> {
     if cx.markup.is_manual() && matches!(op, Op::Split(_) | Op::Merge(_) | Op::Row(_)) {
@@ -187,6 +189,13 @@ fn run_review(
     first: usize,
     applied: &mut Applied,
 ) -> Result<(), StetError> {
+    // The blocks the batch's operations created or own so far: a scope admitted those operations, so the changes they made
+    // there are the scope's to resolve (issue #29).
+    let made: std::collections::HashSet<crate::wordml::BlockKey> = applied
+        .new_blocks()
+        .into_iter()
+        .chain(applied.ops.iter().flat_map(|o| o.owned.iter().cloned()))
+        .collect();
     let mut steps = Vec::new();
     for (k, op) in ops.iter().enumerate() {
         let (review, action) = match op {
@@ -194,7 +203,7 @@ fn run_review(
             Op::Reject(r) => (r, Action::Reject),
             _ => continue,
         };
-        steps.push(review::step(tx, cx, review, action).map_err(|e| at(e, first + k))?);
+        steps.push(review::step(tx, cx, review, action, &made).map_err(|e| at(e, first + k))?);
     }
     let resolutions = resolve(tx, index, &steps).map_err(|e| at(e, first))?;
     for (k, (op, resolution)) in ops.iter().zip(resolutions).enumerate() {
@@ -326,6 +335,8 @@ pub(crate) fn apply(
     };
     let mut applied = Applied::default();
     let mut index = ChangeIndex::new();
+    // The names the batch's operations gave the blocks they created, for `$name` in a later operation (decision 0030).
+    let mut names: Vec<(String, crate::wordml::BlockKey)> = Vec::new();
     let ops = &batch.ops;
     let mut i = 0usize;
     while let Some(op) = ops.get(i) {
@@ -342,7 +353,12 @@ pub(crate) fn apply(
             let mut compiler = Compiler::new(&mut *tx, track.clone()).map_err(|e| at(e, i))?;
             for (k, op) in run.iter().enumerate() {
                 let n = i + k;
-                let mut done = dispatch(&mut compiler, cx, &base, op).map_err(|e| at(e, n))?;
+                let refs = Refs {
+                    base: &base,
+                    names: &names,
+                };
+                let mut done = dispatch(&mut compiler, cx, &refs, op).map_err(|e| at(e, n))?;
+                names.extend(done.named.iter().cloned());
                 // A note goes with its last reference, as an accepted deletion takes it (`revisions/notes.rs`).
                 let gone = compiler
                     .remove_notes_of_dropped_references()
@@ -371,6 +387,7 @@ pub(crate) fn apply(
                     resolution: None,
                     marked: done.marked,
                     notes_removed: done.notes_removed,
+                    named: done.named,
                 });
             }
             let outcome = compiler

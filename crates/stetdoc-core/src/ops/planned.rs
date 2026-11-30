@@ -52,12 +52,14 @@ fn op_of(planned: &PlannedOp) -> Op {
             action: RowAction::Delete,
             place: None,
             cells: None,
+            r#as: None,
         }),
         PlannedOp::Split { block, at } => Op::Split(SplitOp {
             r#ref: block.clone(),
             at: Some(*at),
             before: None,
             after: None,
+            r#as: None,
         }),
         PlannedOp::Merge { first, second } => Op::Merge(MergeOp {
             r#ref: first.clone(),

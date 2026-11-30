@@ -201,6 +201,10 @@ pub struct OpResult {
     /// The refs minted for the blocks it added. Empty for a dry run, which issues no ref. A block it added that a later
     /// operation joined an older block into carries the older block's ref, which is not listed.
     pub added: Vec<String>,
+    /// The batch-local names it gave the blocks it created (`as`), each with the ref its block got, or none for a dry run, for
+    /// a block a later operation removed, and for a .docx whose written file numbers its blocks again (decision 0030).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub names: BTreeMap<String, Option<String>>,
     /// How many blocks it added: the same for a dry run as for the real edit.
     pub added_count: u32,
     /// The changes it wrote.

@@ -156,13 +156,17 @@ definitions it removed from terms still in use, compared by block over Final tex
 moved reference's old and new target in `Receipt.ref_drift`.
 
 **Determinism.** The same inputs (bytes, edits, stamps, options) always give
-byte-identical `save`, `export` and `compare` output. New identifiers come from
+byte-identical `save`, `export` and `compare` output. Two routes to the same result,
+such as one batch and the same operations in two, are not promised to be
+byte-identical: one may write an empty element as `<w:p/>` and the other as
+`<w:p></w:p>`. New identifiers come from
 inputs, never from a clock or random number generator:
 - Revision and comment `w:id`: the highest existing id plus one.
 - New `w14:paraId` and `w16cid` durable ids: a hash of the namespace,
   state version and position (the part, and the ordinal of the request), bumped on
   collision. A new paragraph's `w14:textId` is the constant `77777777`, which Word itself
-  writes on most paragraphs.
+  writes on most paragraphs. A paragraph whose text an edit changes takes a new
+  `w14:textId`, minted the same way (`revisions/text_ids.rs`).
 - A revision's `w:date` is the wall-clock time of the date the caller passes, validated and
   never converted.
 - The namespace id is a hash of the opened package, and the lineage is a hash chain over

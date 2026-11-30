@@ -4,6 +4,18 @@
 
 There are 20 operations. A batch names the base token it was written against and lists operations, which apply completely or not at all. Every operation is a JSON object with an `op` field, and an unknown field is refused. A range inside a paragraph is `find` (which must match once, or `occurrence` says which match) or `start` and `end` (offsets in the paragraph's Final text, in Unicode scalar values unless the edit asks for UTF-16 units), or nothing for the whole paragraph.
 
+## Refs, matches and offsets
+
+- **Which blocks have refs.** The paragraphs, tables and rows of every story have refs: the body, the headers and footers, the footnotes and endnotes, and the comments. So do the blocks inside a table cell, a block-level content control, custom XML and a revision wrapper, which are walked through. A block-level `mc:AlternateContent` is walked through its taken branch, the `mc:Choice` that stetdoc understands or else the `mc:Fallback`. One inside a run holds a drawing or a text box, which the view shows as an object. The paragraphs of a text box have no refs in 1.0: the view shows its text read-only inside its paragraph's `{object box ...}`, and an edit inside one is `unsupported`.
+- **A receipt's refs hold only while it has a base.** On a working copy they always do. An edit of a .docx that adds or removes blocks writes a file that numbers its blocks again when it is opened, so its receipt has no base (`null` in JSON), and it carries no refs for the blocks it added (`added` is empty, `added_count` says how many there are, and the text shows them as `new:`). Take the next base and refs from a view of the written file.
+- **`find` and `occurrence`.** The matches of `find` are counted from the start of the paragraph's Final text, without overlap: in `aaa`, `aa` matches once, at offset 0.
+- **Paragraph ids.** An edit keeps the `w14:paraId` of every paragraph and row it leaves in the document; an id goes only with its element. A paragraph whose text an edit changes takes a new `w14:textId`, as Word gives it: a tracked insertion or deletion, and an accept or reject that removes text. A new paragraph or row gets a `paraId` only when the one it is modelled on has one, and then the `textId` `77777777`. A new `paraId` or `textId` is unique across every story part (the body, the headers and footers, the footnotes, the endnotes and the comments), a new `paraId` across the comment extension parts too, and it lies in 1 to 0x7FFFFFFF. It is a hash of the state and the request, moved past the ids in use now, so it can equal an id that was deleted in an earlier version. Its seed is the bytes of the whole package, not only `document.xml`, so two packages with the same `document.xml` mint different ids, and the same package, batch, author and date mint the same ones.
+- **Offsets and the view.** A view line drops the spaces at the end of a paragraph, but offsets count them: `start` and `end` are offsets in the Final text, spaces and all.
+
+## Batch-local names
+
+A batch is written blind: a ref names a block of the input, never one that an earlier operation of the batch created. To reach a block the batch creates, the operation that creates it names it with `as`: a paragraph object of `insert` (`{"text": "Intro.", "as": "intro"}`), a paragraph object of a new row's cell, the new paragraph of a `split`, and the new row of a `row` insert. A later operation of the same batch writes `$intro` where it would write a ref, in `ref`, `to` or `second`. A name is a lowercase letter, then lowercase letters, digits, `-` and `_`, at most 64 characters, written in `as` without the `$`, and it is declared once. A name used before the operation that declares it is refused when the batch is read. A name is bound to the block, not to a position, so later inserts and splits do not move it; a name whose block a later operation removed or joined into another is `stale_ref`. A named block is in scope because the operation that created it was admitted, and a scope itself names only blocks of the input. The receipt lists each operation's names with the refs their blocks got (`names`, and `$intro is p57` in the text), with none for a dry run and for a .docx whose written file numbers its blocks again. In block text, `as` is a field of `split` and `row`; the paragraph objects that carry `as` are JSON only.
+
 ## Block text
 
 Block text is the same batch without JSON escaping. The grammar is provisional until the format experiments settle it.
@@ -66,7 +78,7 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes.
 
 | Field | Kind | Required | Meaning |
 |---|---|---|---|
-| `ref` | ref | yes | The paragraph. |
+| `ref` | ref | yes | The paragraph. A content control that shows its placeholder is filled by an untracked replacement of exactly the placeholder text (`find` or offsets that cover it, or no range for the paragraph of a block-level control that holds only it): the placeholder goes, the new text takes its run properties without the `PlaceholderText` style, and the control stops showing its placeholder. A tracked fill and one with manual markup are `readonly_region`, since no revision records the placeholder flag, and so are a range that covers only part of the placeholder and a control that is locked or bound to data. |
 | `with` | text | yes | The new text. A newline is a line break inside the paragraph, and a tab is written as a tab. The new text is placed piece by piece of the word-level difference, and a piece's new text goes inside a hyperlink, content control, smart tag, custom XML element, `dir` or `bdo` element, bookmark, permission range or comment range when the text it replaces (for an insertion inside the range, the range's text before it) starts inside that element or at its start and ends at its end, as typing over a selection in Word does. An insertion that replaces nothing, such as one at an empty range, goes after an element that ends there and before one that starts there, and after a field with no width there, such as an empty HYPERLINK field. This holds for a field and for a content control that is locked, bound to data or showing its placeholder too: an insertion at its start or its end goes outside it and is accepted, and only one with both neighbours inside its text is refused. A piece of the difference that covers all of a field's result and starts before the field or ends after it holds the whole field, which is deleted, and its new text goes where the field was. A piece that is exactly a field's result is refused, since its new text would be the result, which is read-only. The pieces are what changed, not the range given: replacing `beta 1` (where `1` is a field's result) with `beta X` leaves `beta ` unchanged, so the one piece is exactly the result and is refused, while replacing it with `new text` makes one piece that holds the field and replaces it. |
 | `find` | text | no | The text to find in the paragraph's Final text. It must match once, or `occurrence` says which match. A newline matches a line break of the paragraph. |
 | `occurrence` | number | no | Which match of `find` to use, counted from 1. |
@@ -87,7 +99,7 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes.
 |---|---|---|---|
 | `ref` | ref | yes | The paragraph or table the new paragraphs go next to. |
 | `place` | choice | yes | Whether they go before or after it. After puts them directly after it, before any bookmark or other markup that follows, and a section break it ends stays on it. A tracked insert after the last paragraph of the body when that paragraph ends a section is refused, since the break would move: insert it untracked. An insert after a paragraph that an earlier operation of the batch deleted is refused: insert after the paragraph before it. One of `before`, `after`. |
-| `paragraphs` | list | yes | The paragraphs, in order. Each is one paragraph of text, and a newline inside one is a line break of that paragraph. In JSON an entry may be an object with a text and a style, and in block text one style applies to all. |
+| `paragraphs` | list | yes | The paragraphs, in order. Each is one paragraph of text, and a newline inside one is a line break of that paragraph. In JSON an entry may be an object with a text, a style and `as`, a [batch-local name](#batch-local-names) for the new paragraph, and in block text one style applies to all. A new paragraph copies the properties of the paragraph it is modelled on, and its text takes the run properties of that paragraph's mark (`w:pPr/w:rPr`). After a paragraph whose mark has no run properties, the text takes those of the anchor's last run of text instead, which is what Word types with after Enter at its end. Before a paragraph, the mark's rule holds. |
 
 ```json
 {"op":"insert","ref":"p42","place":"after","paragraphs":["A new paragraph."]}
@@ -120,10 +132,11 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes. Give exac
 
 | Field | Kind | Required | Meaning |
 |---|---|---|---|
-| `ref` | ref | yes | The paragraph. |
+| `ref` | ref | yes | The paragraph. It keeps its ref and its `w14:paraId` with its text: it keeps the text before the cut, and a new paragraph after it takes the text after the cut. At offset 0 nothing comes before the cut, so the new paragraph is the empty one, before the paragraph, which keeps all of its text. At the end the new paragraph after it is empty. |
 | `at` | number | no | The offset of the cut in the Final text. |
 | `before` | text | no | Cut just before this text, which must match once. A newline matches a line break. |
 | `after` | text | no | Cut just after this text, which must match once. A newline matches a line break. |
+| `as` | text | no | A batch-local name for the new paragraph the cut makes: at offset 0 the empty one before, otherwise the one after with the text after the cut. A later operation of the same batch names it as `$name` in `ref`, `to` or `second`. See [batch-local names](#batch-local-names). |
 
 ```json
 {"op":"split","ref":"p42","before":"Notwithstanding"}
@@ -162,7 +175,7 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes.
 | `size` | text | no | The font size with a unit, such as `12pt`. |
 | `font` | text | no | The font name. |
 | `char_style` | text | no | The id or name of a character style. |
-| `clear` | list | no | The names of formatting to remove, one for each entry. |
+| `clear` | list | no | The names of formatting to remove, one for each entry. A name is a field of this operation (`bold`, `italic`, `underline`, `strike`, `color`, `highlight`, `size`, `font`, `char_style`), which clears the elements that field writes (`bold` clears `b` and `bCs`, `italic` clears `i` and `iCs`, `size` clears `sz` and `szCs`), or the name of a property of `w:rPr`, such as `b`, `u` or `vertAlign`, with or without `w:`. A name that is no property of a run is refused as `invalid_payload`. Clearing a property the runs do not have changes nothing. |
 | `find` | text | no | The text to find in the paragraph's Final text. It must match once, or `occurrence` says which match. A newline matches a line break of the paragraph. |
 | `occurrence` | number | no | Which match of `find` to use, counted from 1. |
 | `start` | number | no | The first character of the range, as an offset in the Final text. Not with `find`. |
@@ -192,7 +205,7 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes.
 | `keep_next` | bool | no | Keep with the next paragraph. |
 | `keep_lines` | bool | no | Keep the lines together. |
 | `page_break_before` | bool | no | Start a new page before the paragraph. |
-| `clear` | list | no | The names of properties to remove, one for each entry. |
+| `clear` | list | no | The names of properties to remove, one for each entry. A name is a field of this operation or the name of a property of `w:pPr`, such as `jc`, `ind` or `outlineLvl`, with or without `w:`. `align` clears `jc`; `indent` and every indent field clear the whole `ind`; `spacing` and every spacing field clear the whole `spacing`; `keep_next`, `keep_lines` and `page_break_before` clear `keepNext`, `keepLines` and `pageBreakBefore`. A name that is no property of a paragraph is refused as `invalid_payload`, and so is a run property such as `b`: the paragraph mark's run properties are cleared with `set` and `target: mark`. Clearing a property the paragraph does not have changes nothing. |
 
 ```json
 {"op":"paragraph","ref":"p42","align":"center","space_after":"6pt"}
@@ -238,12 +251,12 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes.
 
 | Field | Kind | Required | Meaning |
 |---|---|---|---|
-| `props` | properties | yes | The properties to set. In block text each line is a name, an optional value and `attribute=value` pairs, with no spaces inside a value. A property with children is JSON only. |
+| `props` | properties | no | The properties to set, by the names [the list at the end of this reference](#the-names-set-takes) gives for the target. It may be empty or left out when `clear` names what to remove, which is how the run properties of a paragraph mark are emptied: `target: mark` with `clear`. A `set` that names nothing to set or clear is refused. In block text each line is a name, an optional value and `attribute=value` pairs, with no spaces inside a value. A property with children is JSON only. |
 | `target` | choice | no | What to set it on. By default from the kind of `ref`. One of `paragraph`, `run`, `mark`, `section`, `table`, `row`, `cell`. |
 | `ref` | ref | no | The paragraph, table or row. A section is named by `section` instead. |
 | `section` | number | no | The number of the section, as `inspect sections` shows it, from 1. |
 | `cell` | number | no | The cell of a row, from 1. |
-| `clear` | list | no | The names of properties to remove, one for each entry. |
+| `clear` | list | no | The names of properties to remove, one for each entry: the name of a property of the target's container, with or without `w:`, as [the names `set` takes](#the-names-set-takes) lists them. A name that is no property of that container is refused as `invalid_payload`. Clearing a property the target does not have changes nothing. |
 | `find` | text | no | The text to find in the paragraph's Final text. It must match once, or `occurrence` says which match. A newline matches a line break of the paragraph. |
 | `occurrence` | number | no | Which match of `find` to use, counted from 1. |
 | `start` | number | no | The first character of the range, as an offset in the Final text. Not with `find`. |
@@ -264,7 +277,8 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes.
 | `ref` | ref | yes | The row. |
 | `action` | choice | yes | Whether to insert a row next to this one or delete it. Next to a row of a repeating section's item, the new row is a new item of its own, before or after that item. Tracked, a row before the section's first item goes above the section as a plain row instead, with a `row_outside_repeating_section` warning, because Word's Reject All of a tracked first item removes the whole section. A tracked deletion of the first item's first row, with other rows of the section left, warns `repeating_section_unwrapped_by_word`: Word's Accept All removes the section's control around those rows, though the text and rows come out right; untracked, the section stays. A deleted row takes with it the item whose only row it was, and the repeating section too when it was the last item's. One of `insert`, `delete`. |
 | `place` | choice | no | For an insert, whether the new row goes before or after. After by default. One of `before`, `after`. |
-| `cells` | list | no | For an insert, the text of each cell, in order. A newline inside one is a line break of the cell. A cell that continues a merged cell takes "", since Word shows only a merge's first cell. |
+| `cells` | list | no | For an insert, what each cell holds, in order: a text, which is one paragraph where a newline is a line break, or a list of paragraphs in the shape `insert`'s `paragraphs` takes, each a text or `{"text": ..., "style": ...}` (JSON only; an empty list is one empty paragraph). A cell that continues a merged cell takes "", since Word shows only a merge's first cell. In 0.9.5 and before, a cell held one paragraph, and the route to more was two calls: insert the row, view the result, then `insert` the other paragraphs after the new cell's paragraph by its ref. That route still works. |
+| `as` | text | no | For an insert, a batch-local name for the new row, which a later operation of the same batch names as `$name`. A paragraph of a cell given as an object takes its own `as`. See [batch-local names](#batch-local-names). |
 
 ```json
 {"op":"row","ref":"r17","action":"delete"}
@@ -414,3 +428,17 @@ Tracked as revisions: no. Reversible by rejecting what it wrote: no. Give exactl
 ```json
 {"op":"reject","ids":[7,8]}
 ```
+
+## The names `set` takes
+
+Each target accepts exactly the children that the pinned WordprocessingML schema declares for its container, the same table the check reads, so this list is generated from it. A name is in the `w` namespace, with or without `w:`, and so are its attributes; a name in another namespace, such as `w14`, is refused. A property whose content is text is out of scope, since `set` writes attributes and child elements only, and the list leaves those out. The names that record a revision (`ins`, `del`, the moves and every `*Change`) are refused, since only the edits that make them write them and only `accept` and `reject` remove them, and so is `rPr` in `paragraph`, which is the `mark` target. In a tracked edit, `sectPr` in `paragraph` and the header and footer references of `section` are refused too, since Word's tracked change of their container cannot hold them. `clear` takes the same names.
+
+| Target | Container | Names |
+|---|---|---|
+| `paragraph` | `w:pPr` | `adjustRightInd`, `autoSpaceDE`, `autoSpaceDN`, `bidi`, `cnfStyle`, `contextualSpacing`, `divId`, `framePr`, `ind`, `jc`, `keepLines`, `keepNext`, `kinsoku`, `mirrorIndents`, `numPr`, `outlineLvl`, `overflowPunct`, `pBdr`, `pStyle`, `pageBreakBefore`, `sectPr`, `shd`, `snapToGrid`, `spacing`, `suppressAutoHyphens`, `suppressLineNumbers`, `suppressOverlap`, `tabs`, `textAlignment`, `textDirection`, `textboxTightWrap`, `topLinePunct`, `widowControl`, `wordWrap` |
+| `run` | `w:rPr` | `b`, `bCs`, `bdr`, `caps`, `color`, `cs`, `dstrike`, `eastAsianLayout`, `effect`, `em`, `emboss`, `fitText`, `highlight`, `i`, `iCs`, `imprint`, `kern`, `lang`, `noProof`, `outline`, `position`, `rFonts`, `rStyle`, `rtl`, `shadow`, `shd`, `smallCaps`, `snapToGrid`, `spacing`, `specVanish`, `strike`, `sz`, `szCs`, `u`, `vanish`, `vertAlign`, `w`, `webHidden` |
+| `mark` | `w:rPr` | `b`, `bCs`, `bdr`, `caps`, `color`, `cs`, `dstrike`, `eastAsianLayout`, `effect`, `em`, `emboss`, `fitText`, `highlight`, `i`, `iCs`, `imprint`, `kern`, `lang`, `noProof`, `oMath`, `outline`, `position`, `rFonts`, `rStyle`, `rtl`, `shadow`, `shd`, `smallCaps`, `snapToGrid`, `spacing`, `specVanish`, `strike`, `sz`, `szCs`, `u`, `vanish`, `vertAlign`, `w`, `webHidden` |
+| `section` | `w:sectPr` | `bidi`, `cols`, `docGrid`, `endnotePr`, `footerReference`, `footnotePr`, `formProt`, `headerReference`, `lnNumType`, `noEndnote`, `paperSrc`, `pgBorders`, `pgMar`, `pgNumType`, `pgSz`, `printerSettings`, `rtlGutter`, `textDirection`, `titlePg`, `type`, `vAlign` |
+| `table` | `w:tblPr` | `bidiVisual`, `jc`, `shd`, `tblBorders`, `tblCaption`, `tblCellMar`, `tblCellSpacing`, `tblDescription`, `tblInd`, `tblLayout`, `tblLook`, `tblOverlap`, `tblStyle`, `tblW`, `tblpPr` |
+| `row` | `w:trPr` | `cantSplit`, `cnfStyle`, `divId`, `gridAfter`, `gridBefore`, `hidden`, `jc`, `tblCellSpacing`, `tblHeader`, `trHeight`, `wAfter`, `wBefore` |
+| `cell` | `w:tcPr` | `cnfStyle`, `gridSpan`, `hMerge`, `hideMark`, `noWrap`, `shd`, `tcBorders`, `tcFitText`, `tcMar`, `tcW`, `textDirection`, `vAlign`, `vMerge` |

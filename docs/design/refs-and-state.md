@@ -596,8 +596,9 @@ commit means a ref exists only for a block that is in a committed state, so ther
 reuse. Dry runs and discards never touch the counters, so "the document is unchanged" is true
 without any undo step.
 
-It costs nothing that an operation needs. A batch is written blind, so no operation can name a block
-that an earlier operation of the same batch created. The scope guard names existing blocks. A receipt
+It costs nothing that an operation needs. A batch is written blind, so no ref can name a block that
+an earlier operation of the same batch created; a batch-local name (`as`, then `$name`, decision 0030)
+does that without a ref, bound to the block's element for the length of the batch. The scope guard names existing blocks. A receipt
 is built after commit and reads the new refs from the `Committed` report. A dry run's receipt lists a
 new block without a ref, identified by its position relative to existing refs.
 

@@ -102,6 +102,8 @@ impl Document {
         // Every property container the operations copied is written in the order Word writes, so a copy never repeats a
         // defect of the order of its source.
         crate::revisions::canonical::order_created(&mut tx)?;
+        // A paragraph whose text changed takes a new `w14:textId`, as Word gives it (issue #30).
+        crate::revisions::text_ids::refresh_text_ids(&mut tx)?;
         #[cfg(test)]
         super::tests_tamper::tamper(&mut tx);
         // 6. The scope guard, first pass: what the operations declared.

@@ -76,6 +76,8 @@ pub(crate) fn batch(batch: &Batch, limits: &Limits) -> Result<(), StetError> {
         .with_next("Copy the base token from the last view or receipt, and write the batch again.")
     })?;
     let mut bytes: u64 = batch.base.len() as u64;
+    // The batch's own names: declared once, spelt as a name, and used only after the operation that declares them.
+    super::names::check(&batch.ops)?;
     for (index, op) in batch.ops.iter().enumerate() {
         bytes += operation(op, limits).map_err(|e| e.at_op(index))?;
         if bytes > limits.max_batch_bytes {
@@ -176,6 +178,18 @@ fn operation(op: &Op, limits: &Limits) -> Result<u64, StetError> {
             "`set` names its target with `ref`, or with `section` for a section.",
         ));
     }
+    // `props` may be empty or left out when `clear` names what to remove (decision 0026), but not both.
+    let listed = |key: &str| {
+        object
+            .get(key)
+            .and_then(Value::as_array)
+            .is_some_and(|a| !a.is_empty())
+    };
+    if name == "set" && !listed("props") && !listed("clear") {
+        return Err(invalid(
+            "`set` names no property to set or clear: give `props`, `clear`, or both.",
+        ));
+    }
     if matches!(name, "accept" | "reject")
         && object
             .get("ids")
@@ -248,6 +262,23 @@ fn field_ok(op: &str, field: &FieldSpec, value: &Value, limits: &Limits) -> Resu
                             bytes += s.len() as u64;
                         }
                     }
+                    // A cell of a new row given as its paragraphs (decision 0027).
+                    Value::Array(paragraphs) => {
+                        for p in paragraphs {
+                            let s = match p {
+                                Value::String(s) => Some(s),
+                                Value::Object(o) => match o.get("text") {
+                                    Some(Value::String(s)) => Some(s),
+                                    _ => None,
+                                },
+                                _ => None,
+                            };
+                            if let Some(s) = s {
+                                text(op, key, s, limits)?;
+                                bytes += s.len() as u64;
+                            }
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -257,9 +288,7 @@ fn field_ok(op: &str, field: &FieldSpec, value: &Value, limits: &Limits) -> Resu
             Ok(bytes)
         }
         (FieldKind::Props, Value::Array(items)) => {
-            if items.is_empty() {
-                return Err(invalid("`props` of `set` is empty."));
-            }
+            // An empty list is a `set` that only clears; one that names nothing at all is refused below.
             let mut bytes = 0;
             for item in items {
                 bytes += prop(item, 0, limits)?;
@@ -332,6 +361,11 @@ fn reference(op: &str, key: &str, text: &str) -> Result<(), StetError> {
                     "`{key}` of `{op}` is a note such as `fn3` or `en2`, not `{text}`."
                 )));
             }
+        }
+        _ if super::names::is_name(text) => {
+            let name = text.trim().trim_start_matches('$');
+            super::names::spelling(name)
+                .map_err(|e| invalid(format!("`{key}` of `{op}`: {}", e.message())))?;
         }
         _ => {
             BlockRef::parse(text)

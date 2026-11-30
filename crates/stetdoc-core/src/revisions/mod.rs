@@ -4,16 +4,17 @@
 //! shapes it writes (insertions, deletions, paragraph marks, the `*PrChange` family, rows), stamping, the
 //! word-level difference of a text edit, list instances, and the placing of range markers. Also the grouping
 //! of revision elements into changes, the engine that accepts and rejects them, and the removal of the hyperlink
-//! relationships whose last use a transaction removed (`links.rs`).
+//! relationships whose last use a transaction removed (`links.rs`), and the new `w14:textId` of a paragraph whose text it
+//! changed (`text_ids.rs`).
 //!
 //! **Interface.** `Compiler::{new, replace_text, set_props, insert_block, insert_block_in, delete_block,
-//! delete_block_with_mark, split_block, merge_blocks, insert_row, insert_field, new_list_instance, place_markers,
+//! delete_block_with_mark, split_block, merge_blocks, insert_row, insert_row_paragraphs, end_format, apply_end_format, fill_placeholder, insert_field, new_list_instance, place_markers,
 //! place_markers_beside, remove_markers, remove_markers_in_part, parts_mut, tracked,
 //! remove_unreferenced_notes, remove_notes_of_dropped_references, finish}`, and for compare `redline_paragraph`, `mark_inserted`, `place_deleted`,
 //! `set_snapshot`, `set_container_snapshot`, `add_deleted_note`, `split_block_untracked` and `import_writer`, and `canonical::order_created` (design `compare.md`, 6.1 and 20)
 //! over a `Tx`, with `Track`,
 //! `RevStamp`, `Effect` and `Outcome`; `resolve(tx, &mut ChangeIndex, &[Step])`;
-//! `changes(story, tree, range)`; `notes::remove_unreferenced_notes`; `links::drop_unused_link_rels`; and `diff::edits`.
+//! `changes(story, tree, range)`; `notes::remove_unreferenced_notes`; `links::drop_unused_link_rels`; `text_ids::refresh_text_ids`; and `diff::edits`.
 //!
 //! **Invariants.**
 //! - Operations, `Edit::files`, comment anchors, the editor and compare all end up as `Compiler` calls on a
@@ -74,6 +75,7 @@ mod cleanup;
 pub(crate) mod compiler;
 pub(crate) mod diff;
 mod diff_brackets;
+mod end_format;
 mod errors;
 mod fields;
 mod foreign;
@@ -92,6 +94,7 @@ mod moves;
 mod names;
 pub(crate) mod notes;
 pub(crate) mod outcome;
+mod placeholder;
 pub(crate) mod policy;
 mod props;
 mod props_edit;
@@ -118,6 +121,7 @@ pub(crate) mod stamp;
 mod tables;
 mod text;
 mod text_apply;
+pub(crate) mod text_ids;
 mod tree_ops;
 pub(crate) mod types;
 mod verify;

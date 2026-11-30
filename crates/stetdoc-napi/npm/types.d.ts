@@ -418,7 +418,12 @@ export type MoveEntry = {
   to: string;
 };
 
+/** What one cell of a new row holds (decision 0027). */
+export type NewCell = string | NewParagraph[];
+
 export type NewParagraph = string | {
+  /** A batch-local name for the new paragraph, which a later operation of the batch names it by as $name. */
+  as?: string | null;
   style?: string | null;
   text: string;
 };
@@ -510,6 +515,11 @@ export type Op = {
 } | {
   /** Cut just after this text, which must match once. */
   after?: string | null;
+  /**
+   * A batch-local name for the new paragraph the cut makes, which a later operation names it by as `$name`
+   * (decision 0030).
+   */
+  as?: string | null;
   /** The offset of the cut in the Final text. */
   at?: number | null;
   /** Cut just before this text, which must match once. */
@@ -611,8 +621,8 @@ export type Op = {
   /** Which match of `find` to use, counted from 1. */
   occurrence?: number | null;
   op: "set";
-  /** The properties to set. */
-  props: PropSet[];
+  /** The properties to set. It may be empty or left out when `clear` names what to remove (issue #32). */
+  props?: PropSet[];
   /** The paragraph, table or row. A section is named by `section` instead. */
   ref?: string | null;
   /** The number of the section, as `inspect sections` shows it, from 1. */
@@ -624,8 +634,16 @@ export type Op = {
 } | {
   /** Whether to insert a row or delete this one. */
   action: RowAction;
-  /** For an insert, the text of each cell. A newline in a cell is a line break. */
-  cells?: string[] | null;
+  /**
+   * For an insert, a batch-local name for the new row, which a later operation names it by as `$name` (decision
+   * 0030).
+   */
+  as?: string | null;
+  /**
+   * For an insert, what each cell holds: a text, in which a newline is a line break, or a list of paragraphs in the
+   * shape `insert`'s `paragraphs` takes.
+   */
+  cells?: NewCell[] | null;
   op: "row";
   /** For an insert, whether the new row goes before or after `ref`. After by default. */
   place?: Place | null;
@@ -746,6 +764,11 @@ export type OpResult = {
   index: number;
   /** With manual markup, what it struck through and underlined, in the order of the text. */
   marked?: ManualMark[];
+  /**
+   * The batch-local names it gave the blocks it created (`as`), each with the ref its block got, or none for a dry run, for
+   * a block a later operation removed, and for a .docx whose written file numbers its blocks again (decision 0030).
+   */
+  names?: { [key: string]: string | null };
   /**
    * The notes that went because the operation took out their last reference, as `Resolution::notes_removed` names them:
    * `footnote (id 1)`. A reference leaves the document at once when the edit is untracked, and a note goes only when its

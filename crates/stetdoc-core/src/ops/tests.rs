@@ -29,6 +29,7 @@ fn a_plan_maps_to_operations_one_to_one_and_in_order() {
                 paragraphs: vec![NewParagraph {
                     text: "new".into(),
                     style: Some("Heading2".into()),
+                    name: None,
                 }],
             },
             PlannedOp::Delete { block: "t2".into() },

@@ -63,12 +63,12 @@ impl ScopeSet {
         for entry in entries {
             match entry.split_once("..") {
                 None => {
-                    covered.insert(super::target::block(tx, base, entry.trim())?);
+                    covered.insert(super::target::input_block(tx, base, entry.trim())?);
                 }
                 Some((from, to)) => {
                     let (a, b) = (
-                        super::target::block(tx, base, from.trim())?,
-                        super::target::block(tx, base, to.trim())?,
+                        super::target::input_block(tx, base, from.trim())?,
+                        super::target::input_block(tx, base, to.trim())?,
                     );
                     covered.extend(range_keys(tx, &a, &b, entry)?);
                 }
@@ -194,6 +194,7 @@ pub(crate) fn guard(tx: &Tx<'_>, scope: &ScopeSet, applied: &Applied) -> Result<
             || new_blocks.contains(key)
             || owned.contains(key)
             || scope.contains(tx, key)
+            || same_as_base(tx, key)
         {
             continue;
         }
@@ -201,7 +202,8 @@ pub(crate) fn guard(tx: &Tx<'_>, scope: &ScopeSet, applied: &Applied) -> Result<
     }
     for (i, op) in applied.ops.iter().enumerate() {
         for key in &op.targets {
-            if !scope.contains(tx, key) {
+            // A block the batch created, named by `$name`, was admitted with the operation that made it (decision 0030).
+            if !new_blocks.contains(key) && !scope.contains(tx, key) {
                 note(Some(i), outside(tx, scope, applied, key));
             }
         }
@@ -313,6 +315,50 @@ fn only_appended_styles(tx: &Tx<'_>, part: &str, ids: &[&str]) -> bool {
         }
     }
     at.next().is_none()
+}
+
+/// True when a block the batch touched is still, element for element, what the base had: the same names, attributes and text,
+/// in the same order. A call may touch a block it leaves as it was, such as the paragraph after one whose deleted mark an
+/// `accept` took, and the guard counts only the blocks whose XML changed (issue #29).
+fn same_as_base(tx: &Tx<'_>, key: &BlockKey) -> bool {
+    let (after, before) = (tx.parts(), tx.base().parts());
+    let (Some(a), Some(b)) = (after.id(key.part()), before.id(key.part())) else {
+        return false;
+    };
+    let (Ok(now), Ok(was)) = (after.tree(a), before.tree(b)) else {
+        return false;
+    };
+    let (n, w) = (now.node_ref(key.node()), was.node_ref(key.node()));
+    if !n.is_element()
+        || !w.is_element()
+        || n.parent().map(|p| p.id()) != w.parent().map(|p| p.id())
+    {
+        return false;
+    }
+    let mut stack = vec![(n, w)];
+    while let Some((x, y)) = stack.pop() {
+        if x.is_element() != y.is_element() {
+            return false;
+        }
+        if !x.is_element() {
+            if x.kind() != y.kind() || x.text() != y.text() {
+                return false;
+            }
+            continue;
+        }
+        if x.namespace() != y.namespace()
+            || x.local_name() != y.local_name()
+            || attributes(now, x.id()) != attributes(was, y.id())
+        {
+            return false;
+        }
+        let (xs, ys): (Vec<_>, Vec<_>) = (x.children().collect(), y.children().collect());
+        if xs.len() != ys.len() {
+            return false;
+        }
+        stack.extend(xs.into_iter().zip(ys));
+    }
+    true
 }
 
 /// The attributes of an element as a sorted list, so that the order they were written in does not matter.
@@ -466,8 +512,23 @@ pub(crate) struct InScope {
 /// The changes in the blocks of the scope, whole: what `accept` and `reject` by `all` or by author are narrowed to. A change
 /// that reaches out of the scope is taken whole, touches a block outside, and is refused by the block check. A change in the
 /// body's last section properties belongs to no block, so it is never in a scope.
-pub(crate) fn changes_in_scope(tx: &Tx<'_>, scope: &ScopeSet) -> Result<InScope, StetError> {
+///
+/// `made` are the blocks that the batch's earlier operations created or own. Those operations were admitted by the scope, so a
+/// change in one of these blocks that the batch made itself, every id of it minted by this transaction, is in the scope too:
+/// an `accept` after an `insert` takes the revisions on the paragraphs and rows the insert created (issue #29).
+pub(crate) fn changes_in_scope(
+    tx: &Tx<'_>,
+    scope: &ScopeSet,
+    made: &HashSet<BlockKey>,
+) -> Result<InScope, StetError> {
     let view = tx.parts();
+    let minted = tx.minted_annotation_ids();
+    let ours = |c: &Change| {
+        !c.ids.is_empty()
+            && c.ids
+                .iter()
+                .all(|id| u32::try_from(*id).is_ok_and(|id| minted.contains(&id)))
+    };
     let mut out: Vec<Change> = Vec::new();
     let mut section: Vec<i64> = Vec::new();
     for spec in &view.story_specs()?.0 {
@@ -476,19 +537,27 @@ pub(crate) fn changes_in_scope(tx: &Tx<'_>, scope: &ScopeSet) -> Result<InScope,
         };
         let story = view.story(part)?;
         let tree = view.tree(part)?;
-        // Runs of consecutive entries in scope, one `changes` call for each.
-        let mut runs: Vec<Range<usize>> = Vec::new();
+        // Runs of consecutive entries in scope, one `changes` call for each, and runs of the batch's own blocks outside it.
+        let mut runs: Vec<(Range<usize>, bool)> = Vec::new();
         for (i, entry) in story.blocks().iter().enumerate() {
-            if !scope.contains(tx, &story.key(entry)) {
+            let key = story.key(entry);
+            let whole = if scope.contains(tx, &key) {
+                true
+            } else if made.contains(&key) {
+                false
+            } else {
                 continue;
-            }
+            };
             match runs.last_mut() {
-                Some(run) if run.end == i => run.end = i + 1,
-                _ => runs.push(i..i + 1),
+                Some((run, w)) if run.end == i && *w == whole => run.end = i + 1,
+                _ => runs.push((i..i + 1, whole)),
             }
         }
-        for run in runs {
+        for (run, whole) in runs {
             for change in changes(&story, tree, Some(run)) {
+                if !whole && !ours(&change) {
+                    continue;
+                }
                 if change.nodes.iter().any(|n| in_body_section(tree, *n)) {
                     section.extend(change.ids.iter().copied());
                     continue;

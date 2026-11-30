@@ -13,6 +13,7 @@ mod paths;
 mod spec;
 mod supplement;
 mod values;
+mod vocabulary;
 
 use automaton::{Dfa, NONE, compile};
 use model::{Model, Particle, TypeDef, element_qname, split_qname};
@@ -20,8 +21,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use values::{EnumTable, Spec, attr_spec};
 
-pub use command::{check, run};
+pub use command::{INPUT_DIR, check, run};
 pub use input::Input;
+pub use vocabulary::container_children;
 
 /// Everything the emitter prints.
 pub struct Ir {

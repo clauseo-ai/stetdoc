@@ -2,7 +2,7 @@
 
 ```console
 $ stetdoc capabilities
-stetdoc 0.9.5
+stetdoc 0.9.6
 formats: stet/1 (.md)
 complement: 1.0
 

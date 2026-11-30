@@ -1,7 +1,7 @@
 //! Rows and tables: `insert_row` and the row side of `delete_block` (design `revisions.md`, 3.4).
 //!
-//! A new row is a copy of the anchor row made by the copy rule, with each cell emptied and given one
-//! paragraph. Tracked, the row has `w:trPr/w:ins` and each paragraph an inserted mark with its text in
+//! A new row is a copy of the anchor row made by the copy rule, with each cell emptied and given its
+//! paragraphs, one when none is listed. Tracked, the row has `w:trPr/w:ins` and each paragraph an inserted mark with its text in
 //! an insertion; there is no `w:cellIns`, as in Word's own output. A deleted row has `w:trPr/w:del` and
 //! every paragraph of every cell deleted with its mark, the last of a cell included, because the row goes
 //! as a whole. A row that is the author's own insertion with content that is all hers is removed outright.
@@ -9,10 +9,9 @@
 //! the wrappers that held only it (`row_controls.rs`).
 //! What a new or removed row does to merged cells around it is in `merge_rows.rs`.
 
-use super::blocks::{TEXT_ID, copy_ppr};
+use super::blocks::TEXT_ID;
 use super::compiler::Compiler;
 use super::errors::{cross_block, internal, invalid, readonly, stale};
-use super::gap::Boundary;
 use super::insert_run::check_new_text;
 use super::names::{is_w, is_word_ns};
 use super::outcome::{Effect, Origin, RemovedKind, RemovedOwn};
@@ -20,7 +19,7 @@ use super::props::Direct;
 use super::props_edit::{ensure_chain, find_chain, place};
 use super::text::check_carriable;
 use super::tree_ops::{create_w, detach, insert, next_sibling_of, parent_of};
-use super::types::Place;
+use super::types::{NewParagraph, Place};
 use crate::api::error::StetError;
 use crate::wordml::BlockKey;
 use crate::wordml::{Block, Cell, IdKind, NodeId, Row, Table, revision_at};
@@ -47,6 +46,26 @@ impl Compiler<'_, '_> {
         side: Place,
         cells: &[String],
     ) -> Result<Effect, StetError> {
+        let cells: Vec<Vec<NewParagraph>> = cells
+            .iter()
+            .map(|t| {
+                vec![NewParagraph {
+                    text: t.clone(),
+                    ..NewParagraph::default()
+                }]
+            })
+            .collect();
+        self.insert_row_paragraphs(anchor, side, &cells)
+    }
+
+    /// Inserts a row before or after the row `anchor`, with the paragraphs of each cell in order (issue #35). A cell with no
+    /// paragraph listed gets one empty paragraph, as every cell needs one.
+    pub(crate) fn insert_row_paragraphs(
+        &mut self,
+        anchor: &BlockKey,
+        side: Place,
+        cells: &[Vec<NewParagraph>],
+    ) -> Result<Effect, StetError> {
         self.begin();
         match self.insert_row_inner(anchor, side, cells) {
             Ok(()) => Ok(self.end()),
@@ -61,7 +80,7 @@ impl Compiler<'_, '_> {
         &mut self,
         anchor: &BlockKey,
         side: Place,
-        cells: &[String],
+        cells: &[Vec<NewParagraph>],
     ) -> Result<(), StetError> {
         let part = anchor.part().clone();
         let (table, n_cells, plan, models) = {
@@ -93,11 +112,16 @@ impl Compiler<'_, '_> {
                 cells.len()
             )));
         }
-        for t in cells {
-            check_carriable(t)?;
-            check_new_text(t)?;
+        for p in cells.iter().flatten() {
+            check_carriable(&p.text)?;
+            check_new_text(&p.text)?;
         }
-        super::merge_rows::refuse_hidden_text(&plan, cells)?;
+        // A cell that continues a merge must stay empty, whatever paragraphs were given for it.
+        let texts: Vec<String> = cells
+            .iter()
+            .map(|ps| ps.iter().map(|p| p.text.as_str()).collect::<String>())
+            .collect();
+        super::merge_rows::refuse_hidden_text(&plan, &texts)?;
         // The copy, with every cell emptied but its properties.
         let tr_ids = match super::blocks::para_id_ns(self.tree_ro(&part)?, anchor.node()) {
             Some(ns) => Some((ns, self.tx.mint_id(IdKind::ParaId, &part)?)),
@@ -231,49 +255,25 @@ impl Compiler<'_, '_> {
             block: BlockKey::new(part.clone(), new_tr),
             from: vec![anchor.clone()],
         }];
+        let empty = [NewParagraph::default()];
         for (i, &tc) in new_cells.iter().enumerate() {
             let model = models.get(i).copied().flatten();
-            let p = match model {
-                Some(m) => self.new_paragraph_element(&part, m)?,
-                None => {
-                    let uri = super::names::wns(self.tree_ro(&part)?);
-                    create_w(self.tx.part_mut(&part)?, &uri, "p")?
-                }
+            let paragraphs = match cells.get(i) {
+                Some(ps) if !ps.is_empty() => ps.as_slice(),
+                _ => &empty,
             };
-            {
-                let tree = self.tx.part_mut(&part)?;
-                tree.edit().append_child(tc, p)?;
-                if let Some(ppr) = model.and_then(|m| find_chain(tree, m, &["pPr"]))
-                    && let Some(copy) = copy_ppr(tree, ppr)?
-                {
-                    insert(tree, p, None, copy)?;
-                }
+            for spec in paragraphs {
+                let p = self.new_cell_paragraph(&part, tc, model, spec)?;
+                new_blocks.push(BlockKey::new(part.clone(), p));
+                // A paragraph with no model was built from nothing, and says so with an empty list.
+                origins.push(Origin {
+                    block: BlockKey::new(part.clone(), p),
+                    from: model
+                        .map(|m| BlockKey::new(part.clone(), m))
+                        .into_iter()
+                        .collect(),
+                });
             }
-            if self.tracked() {
-                self.add_mark_revision(&part, p, "ins")?;
-            }
-            let text = cells.get(i).map_or("", String::as_str);
-            if !text.is_empty() {
-                let format = find_chain(self.tree_ro(&part)?, p, &["pPr", "rPr"]);
-                let run = self.build_mark_run(&part, text, format)?;
-                self.place_run(
-                    &part,
-                    Boundary {
-                        parent: p,
-                        before: None,
-                    },
-                    run,
-                )?;
-            }
-            new_blocks.push(BlockKey::new(part.clone(), p));
-            // A paragraph with no model was built from nothing, and says so with an empty list.
-            origins.push(Origin {
-                block: BlockKey::new(part.clone(), p),
-                from: model
-                    .map(|m| BlockKey::new(part.clone(), m))
-                    .into_iter()
-                    .collect(),
-            });
         }
         self.fx.new_blocks.extend(new_blocks);
         self.fx.origins.extend(origins);

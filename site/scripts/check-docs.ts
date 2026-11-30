@@ -7,8 +7,9 @@
  * - html-validate passes (Next's inline <style> in <head> allowed);
  * - one h1, a description of at most 155 characters, the right canonical;
  * - no framework script or RSC payload on a docs page, no shiki in out/;
- * - the budgets: HTML ≤ 60 KB gzipped, own inline JS ≤ 4 KB gzipped per
- *   page, llms.txt < 10 KB, llms-full.txt ≤ 400 KB, twins ≤ 120 KB.
+ * - the budgets: HTML ≤ 60 KB gzipped (the changelog, which grows with every
+ *   release, ≤ 96 KB), own inline JS ≤ 4 KB gzipped per page, llms.txt
+ *   < 10 KB, llms-full.txt ≤ 400 KB, twins ≤ 120 KB.
  *
  * Prints a size table. Usage: bun scripts/check-docs.ts.
  */
@@ -23,7 +24,7 @@ const out = join(import.meta.dir, '..', 'out');
 const failures: string[] = [];
 const fail = (why: string) => failures.push(why);
 const KB = 1024;
-const BUDGET = { html: 60 * KB, js: 4 * KB, llms: 10_000, full: 400_000, twin: 120 * KB };
+const BUDGET = { html: 60 * KB, changelog: 96 * KB, js: 4 * KB, llms: 10_000, full: 400_000, twin: 120 * KB };
 
 const htmlFile = (slug: string) => (slug ? `docs/${slug}.html` : 'docs.html');
 const twinFile = (slug: string) => (slug ? `docs/${slug}.md` : 'docs.md');
@@ -138,7 +139,8 @@ for (const doc of DOCS) {
 	const inlineJs = [...html.matchAll(/<script\b(?![^>]*application\/ld\+json)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n');
 	const row = { page: pagePath(doc.slug), html: gz(html), js: inlineJs ? gz(inlineJs) : 0, twin: twin ? Buffer.byteLength(twin) : 0 };
 	rows.push(row);
-	if (row.html > BUDGET.html) fail(`${where}: ${row.html} bytes gzipped, over ${BUDGET.html}`);
+	const htmlBudget = doc.slug === 'changelog' ? BUDGET.changelog : BUDGET.html;
+	if (row.html > htmlBudget) fail(`${where}: ${row.html} bytes gzipped, over ${htmlBudget}`);
 	if (row.js > BUDGET.js) fail(`${where}: inline JS ${row.js} bytes gzipped, over ${BUDGET.js}`);
 	if (row.twin > BUDGET.twin) fail(`${twinFile(doc.slug)}: ${row.twin} bytes, over ${BUDGET.twin}`);
 }

@@ -12,12 +12,12 @@
 //! references.
 
 use super::context::{Context, Done, SideEffect};
+use super::names::Refs;
 use super::target::{self, Within, warning};
 use crate::api::error::{ErrorCode, StetError};
 use crate::api::op::{CommentOp, DeleteCommentOp, DeleteNoteOp, EditCommentOp, ReplyOp, ResolveOp};
 use crate::api::view::{Warning, WarningCode};
 use crate::comments::{self, CommentAction, CommentEffect, CommentWarning};
-use crate::refs::BaseToken;
 use crate::revisions::compiler::Compiler;
 use crate::revisions::outcome::Effect;
 use crate::state::Tx;
@@ -225,7 +225,7 @@ fn done_of(
 pub(super) fn comment(
     c: &mut Compiler<'_, '_>,
     cx: &Context<'_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &CommentOp,
 ) -> Result<Done, StetError> {
     let key = target::block(c.tx(), base, &op.r#ref)?;

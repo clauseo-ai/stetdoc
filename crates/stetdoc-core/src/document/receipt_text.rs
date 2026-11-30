@@ -87,6 +87,11 @@ fn summary(op: &OpResult, comment: Option<String>, dry_run: bool, r: &Receipt) -
                 )
             }),
     );
+    // The batch-local names it declared, with the refs their blocks got (decision 0030).
+    parts.extend(op.names.iter().map(|(name, shown)| match shown {
+        Some(r) => format!("${name} is {r}"),
+        None => format!("${name} is new"),
+    }));
     parts.extend(op.revisions.iter().map(|c| match c.ids.first() {
         Some(id) => format!("{} #{id}", kind_word(c.kind)),
         None => kind_word(c.kind).to_string(),
@@ -128,11 +133,19 @@ fn summary(op: &OpResult, comment: Option<String>, dry_run: bool, r: &Receipt) -
     for r in &op.removed_own {
         parts.push(format!("removed your own pending {}", r.kind));
     }
+    // Only a later `accept` or `reject` that resolved something can have taken this operation's revisions (issue #29).
+    let resolved_later = r.operations.iter().any(|o| {
+        o.index > op.index
+            && o.resolution
+                .as_ref()
+                .is_some_and(|res| !res.resolved.is_empty())
+    });
     let said = if parts.is_empty() {
-        match (op.changed, tracked) {
-            (false, _) => "no change".to_string(),
-            (true, false) => "applied directly".to_string(),
-            (true, true) => "its revisions were resolved by a later operation".to_string(),
+        match (op.changed, tracked, resolved_later) {
+            (false, ..) => "no change".to_string(),
+            (true, false, _) => "applied directly".to_string(),
+            (true, true, true) => "its revisions were resolved by a later operation".to_string(),
+            (true, true, false) => "changed the document and wrote no revision".to_string(),
         }
     } else {
         parts.join(", ")

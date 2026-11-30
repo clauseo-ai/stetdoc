@@ -5,6 +5,76 @@ All notable changes to stetdoc are recorded here. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html) from 1.0.0. Releases before
 1.0.0 may change the interface between minor versions.
 
+## [0.9.6] - 2026-11-30
+
+### Added
+
+- `set` takes an empty or missing `props` when `clear` names what to remove, for every target, so the run properties of a
+  paragraph mark can be emptied: `{"op":"set","ref":"p2","target":"mark","clear":["b"]}`. A following `merge` then keeps
+  the first paragraph's empty mark. See [decision 0026](docs/decisions/0026-a-set-that-only-clears.md) (#32).
+- A `row` insert's `cells` entry may be a list of paragraphs, in the shape `insert`'s `paragraphs` takes, so a cell of a
+  new row can hold several paragraphs, each with its own style, in one call. A bare string keeps its meaning: one
+  paragraph, where a newline is a line break. See [decision 0027](docs/decisions/0027-paragraphs-in-a-new-rows-cells.md)
+  (#35).
+
+- A content control that shows its placeholder can be filled: an untracked `replace` of exactly the placeholder text
+  (or of the paragraph of a block-level control that holds only it) writes the new text and clears the placeholder flag.
+  A tracked fill is still refused, now with a message that says to run it with `--no-track`, because no revision
+  records the flag; so are a partial range and a locked or bound control. See
+  [decision 0029](docs/decisions/0029-filling-a-placeholder-untracked.md) (#34).
+
+- Batch-local names: an operation that creates blocks names them with `as` (a paragraph object of `insert` or of a new
+  row's cell, the new paragraph of a `split`, the new row of a `row` insert), and a later operation of the same batch
+  names them as `$name` in `ref`, `to` or `second`. So paragraphs inserted together can be formatted one by one, and
+  both halves of a split reached, in one call. A name is bound to its block, a scope admits the blocks its operations
+  created, and the receipt lists each name with the ref its block got. See
+  [decision 0030](docs/decisions/0030-batch-local-names.md) (#36).
+
+### Changed
+
+- The text of a paragraph that `insert` puts after a paragraph whose mark has no run properties now takes the run
+  properties of that paragraph's last run of text, which is what Word types with after Enter there. It used to take the
+  empty mark's, so after a paragraph whose runs are all bold and whose mark is plain, the new text was plain. An anchor
+  whose mark has run properties gives the same result as before, and so does an insertion before a paragraph. See
+  [decision 0028](docs/decisions/0028-the-formatting-of-inserted-text.md) (#33).
+
+### Fixed
+
+- Removing the last hyperlink that used a relationship removed the relationship even when its `TargetMode` was
+  `Internal` or left out, which names a part of the package. Only an `External` relationship that nothing else uses is
+  removed now, on an accepted deletion and on an untracked one alike (#42).
+- A `format`, `paragraph` or `set` that left the package byte-identical, because the value was already set or the
+  property already absent, reported `changed: true` and "its revisions were resolved by a later operation". It now reports
+  `changed: false` with the `no_change` warning, and the head line says that none changed the document, as an identity
+  `replace` does. A ranged `format` whose runs already read that way no longer cuts them into runs (#31).
+- A `clear` entry that names no property of the target, such as a misspelt name or a run property like `b` in a
+  `paragraph`, was ignored. It is now refused as `invalid_payload`, and the message names the entry. The operations
+  reference lists the names `clear` takes: the friendly field names, such as `bold`, and the element names, such as `b`
+  (#31).
+- An edit of a .docx that added blocks gave a receipt with no base whose `added` still held the refs from before the
+  write, which name other paragraphs in the written file. Such a receipt now carries no refs for the blocks it added:
+  `added` is empty, `added_count` says how many there are, and the text shows them as `new:` (#38).
+- The operations reference now says that a receipt's refs hold only while it has a base, that the matches of `find` are
+  counted from the left without overlap, that a view line drops trailing spaces while offsets count them, and which
+  stories and containers have refs: text box paragraphs have none in 1.0 (#38).
+- A paragraph whose text an edit changed kept its `w14:textId`. It now takes a new one, as Word gives it, and keeps its
+  `w14:paraId`. The operations reference now says what a new `paraId` guarantees: it is unique across every story part
+  and the comment extension parts, it lies in 1 to 0x7FFFFFFF, it can equal an id deleted in an earlier version, and its
+  seed is the bytes of the whole package (#30).
+- Under `--scope`, an `accept` or `reject` by `all` or by author after an `insert` in the same batch took nothing from
+  the paragraphs and rows the insert created, so their revisions stayed and the call exited 0. It now takes every
+  revision the batch's admitted operations made, on the blocks they created too. The guard now counts only the blocks
+  whose XML changes, so deleting `p2` and accepting it under `--scope p2` is no longer refused for `p3`, which the
+  accept leaves as it was. The receipt says "its revisions were resolved by a later operation" only when a later
+  operation resolved some, and otherwise "changed the document and wrote no revision". The `edit` reference now says
+  that a `row` operation needs the table's ref in the scope, and that two routes to the same result are not promised to
+  be byte-identical (#29).
+- The operations reference now says which side of a `split` keeps the paragraph's ref and `w14:paraId`: the one with
+  the text before the cut, and at offset 0, where nothing comes before it, the paragraph keeps all of its text and the new
+  empty paragraph comes before it (#36).
+- The operations reference now lists the names `set` and `clear` take for each target, generated by `cargo xtask docs`
+  from the pinned schema tables that the check reads, so the list cannot drift from what is accepted (#37).
+
 ## [0.9.5] - 2026-11-30
 
 ### Added
@@ -889,6 +959,7 @@ Releases, npm, PyPI, Homebrew and crates.io (`cargo install stetdoc --locked`, w
   paragraph the delete takes whole, or at a marker between paragraphs, as an empty-range comment if all its text goes.
   The edit used to be refused with `validation_failed`, and accepting such a tracked delete failed the same way.
 
+[0.9.6]: https://github.com/clauseo-ai/stetdoc/releases/tag/v0.9.6
 [0.9.5]: https://github.com/clauseo-ai/stetdoc/releases/tag/v0.9.5
 [0.9.4]: https://github.com/clauseo-ai/stetdoc/releases/tag/v0.9.4
 [0.9.3]: https://github.com/clauseo-ai/stetdoc/releases/tag/v0.9.3

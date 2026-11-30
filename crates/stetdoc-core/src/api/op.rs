@@ -116,6 +116,9 @@ payload! {
         before: String,
         /// Cut just after this text, which must match once.
         after: String,
+        /// A batch-local name for the new paragraph the cut makes, which a later operation names it by as `$name`
+        /// (decision 0030).
+        r#as: String,
     }
 }
 
@@ -238,7 +241,8 @@ pub struct PropSet {
 payload_within! {
     /// Sets any schema property of a paragraph, run, paragraph mark, section, table, row or cell.
     SetOp {
-        /// The properties to set.
+        /// The properties to set. It may be empty or left out when `clear` names what to remove (issue #32).
+        #[serde(default)]
         props: Vec<PropSet>,
         ; opt
         /// What to set it on: `paragraph`, `run`, `mark`, `section`, `table`, `row` or `cell`. By default from the kind of `ref`.
@@ -274,8 +278,38 @@ payload! {
         ; opt
         /// For an insert, whether the new row goes before or after `ref`. After by default.
         place: Place,
-        /// For an insert, the text of each cell. A newline in a cell is a line break.
-        cells: Vec<String>,
+        /// For an insert, what each cell holds: a text, in which a newline is a line break, or a list of paragraphs in the
+        /// shape `insert`'s `paragraphs` takes.
+        cells: Vec<NewCell>,
+        /// For an insert, a batch-local name for the new row, which a later operation names it by as `$name` (decision
+        /// 0030).
+        r#as: String,
+    }
+}
+
+/// What one cell of a new row holds (decision 0027).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum NewCell {
+    /// One paragraph with this text. A newline is a line break of the paragraph.
+    Text(String),
+    /// These paragraphs, in order, each a text or a text with a style, as `insert` takes them. An empty list is one empty
+    /// paragraph, since every cell holds one.
+    Paragraphs(Vec<NewParagraph>),
+}
+
+impl NewCell {
+    /// The paragraphs of the cell: one for a text.
+    #[must_use]
+    pub fn paragraphs(&self) -> Vec<NewParagraph> {
+        match self {
+            NewCell::Text(text) => vec![NewParagraph {
+                text: text.clone(),
+                style: None,
+                name: None,
+            }],
+            NewCell::Paragraphs(list) => list.clone(),
+        }
     }
 }
 

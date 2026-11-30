@@ -12,12 +12,12 @@
 
 use super::context::{Context, Done};
 use super::manual;
+use super::names::Refs;
 use super::props::w_ns;
 use super::target::{self, warning};
 use crate::api::error::{ErrorCode, StetError};
 use crate::api::op::XrefOp;
 use crate::api::view::{Mode, WarningCode};
-use crate::refs::BaseToken;
 use crate::revisions::compiler::Compiler;
 use crate::revisions::types::{MarkerSpec, PropElement};
 use crate::state::Tx;
@@ -33,7 +33,7 @@ fn invalid(message: impl Into<String>) -> StetError {
 pub(super) fn xref(
     c: &mut Compiler<'_, '_>,
     cx: &Context<'_>,
-    base: &BaseToken,
+    base: &Refs<'_>,
     op: &XrefOp,
 ) -> Result<Done, StetError> {
     let citing = target::block(c.tx(), base, &op.r#ref)?;

@@ -1179,8 +1179,9 @@ reference even when that run holds more (a `w:lastRenderedPageBreak`).
 one goes inside, where both neighbours are in it, and so does the new text of a replacement that selected text of the
 hyperlink up to its end (4.2). A removal that leaves a hyperlink with no text removes the hyperlink too, because Word fills an
 empty one with its address when fields are updated: at once untracked, and tracked when the deletion inside it is accepted.
-Its range markers stay where it was. When nothing in the part uses the hyperlink's relationship any more, the relationship
-goes in the same transaction (`revisions/links.rs`). A bookmark, permission range or content control that a deletion
+Its range markers stay where it was. When nothing in the part uses the hyperlink's relationship any more and its
+`TargetMode` is `External`, the relationship goes in the same transaction (`revisions/links.rs`). A relationship whose mode
+is `Internal`, written or left out, names a part of the package and stays. A bookmark, permission range or content control that a deletion
 empties stays, empty.
 
 **3.6.7 Text boxes.** A text box is written twice, in `mc:Choice` and `mc:Fallback`, with different ids on the

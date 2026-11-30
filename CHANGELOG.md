@@ -5,6 +5,14 @@ All notable changes to stetdoc are recorded here. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html) from 1.0.0. Releases before
 1.0.0 may change the interface between minor versions.
 
+## [Unreleased]
+
+### Fixed
+
+- Removing the last hyperlink that used a relationship removed the relationship even when its `TargetMode` was
+  `Internal` or left out, which names a part of the package. Only an `External` relationship that nothing else uses is
+  removed now, on an accepted deletion and on an untracked one alike (#42).
+
 ## [0.9.5] - 2026-11-30
 
 ### Added

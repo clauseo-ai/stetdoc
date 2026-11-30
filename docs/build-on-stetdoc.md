@@ -125,6 +125,52 @@ The exit status tells the class of a failure. The codes and their exit classes a
 [error reference](reference/errors.md), and every command and flag is in the [CLI reference](reference/cli.md). For
 many edits to one document, `unpack` it once to a working copy and edit that, so refs stay stable across calls.
 
+## Gate edits with your own policy
+
+A system that already decides which edits an agent may make can put stetdoc behind that decision without giving any
+of it up. stetdoc enforces only what keeps the file sound and the history honest; which operations are admitted, and
+where, stays your policy. Each step below uses what stetdoc already returns, so the gate needs no access to the
+package.
+
+1. **Check the batch's shape.** A batch in JSON is a list of typed operations. `stetdoc capabilities --schema` prints
+   the JSON Schema of every public type, the batch included, and `stetdoc capabilities --json` lists each operation
+   with its fields, whether it is tracked and whether it is reversible. Validate against these, not against a copy of
+   the reference, so a new version of stetdoc cannot slip an operation past the gate.
+2. **Apply your own rules to the operations.** Refuse an operation by its kind (`op`), by the blocks it names, or by
+   what it writes. stetdoc never needs to know these rules.
+3. **Bound what the batch may touch.** `--scope p12,p40..p60` makes stetdoc refuse the whole batch, with
+   `scope_violation`, if anything outside those blocks would change.
+4. **Dry-run it.** `edit --dry-run --json` validates and applies the batch in memory and returns the receipt, and writes
+   nothing. The receipt lists, for each operation (`operations[i]`), the blocks it changed and the revisions it made,
+   plus the batch's `warnings`: a cross-reference that now names another clause (`ref_retargeted`, `ref_unresolved`),
+   and a definition removed while its term is still used (`definition_removed`). Each operation's `swallowed` lists the
+   revisions, of any author, that went with an element it removed. Refuse on any of these that your policy forbids.
+5. **Apply the same batch.** A batch that names its `base` is refused with a `stale` error if the document changed
+   after the dry run, so what you checked is what is written.
+
+```python
+import json
+
+POLICY = {"replace", "insert", "delete", "comment", "reply"}  # the operations this gate admits
+
+def gated_edit(path, batch, scope, author):
+    schema = stetdoc("capabilities", "--schema")  # validate `batch` against it with your JSON Schema library
+    refused = [op["op"] for op in batch["ops"] if op["op"] not in POLICY]
+    if refused:
+        raise PermissionError(f"the policy refuses {refused}")
+    text = json.dumps(batch)
+    receipt = stetdoc("edit", path, "--dry-run", "--scope", scope, "--author", author, stdin=text)
+    codes = {w["code"] for w in receipt["warnings"]}
+    if codes & {"ref_retargeted", "ref_unresolved", "definition_removed"}:
+        raise PermissionError(f"the edit moves or breaks a cross-reference: {sorted(codes)}")
+    return stetdoc("edit", path, "--in-place", "--scope", scope, "--author", author, stdin=text)
+```
+
+The same steps work through the crate and the Node package: `Document::edit` with `Edit::dry_run` and `Edit::scope`
+returns the same `Receipt`. When your own system already has its own operations, map each of them to one or more
+stetdoc operations in the gate, and keep the policy on your side of the mapping, so a refusal names your operation and
+not stetdoc's.
+
 ## MCP
 
 `stetdoc mcp` serves the commands as tools on stdin and stdout: `unpack`, `pack`, `view`, `inspect`, `edit`, `replace`,

@@ -7,6 +7,12 @@ All notable changes to stetdoc are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- [Build on stetdoc](docs/build-on-stetdoc.md#gate-edits-with-your-own-policy) says how to put stetdoc behind a
+  policy of your own: check a batch against the schema, refuse operations by your rules, bound it with `--scope`,
+  dry-run it and read the receipt's warnings, then apply the same batch.
+
 ### Fixed
 
 - The Claude Code guard hook read a program's name exactly as typed, so `python.exe`, `C:/Python312/python.exe`,

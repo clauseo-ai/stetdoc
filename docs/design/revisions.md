@@ -1067,7 +1067,9 @@ resolves it as in 3B (an accepted deletion removes the whole `m:r`, where OpenXm
 **3.6.2 Content controls and custom XML.** A control is inserted or deleted by markers **around** the `w:sdt`,
 and its text is not wrapped. Edits to the text of an unlocked control are ordinary text edits, with the
 control as a wrapper kept around the new runs. The text of a control that is locked against editing (`contentLocked`,
-`sdtContentLocked`), bound to data or showing its placeholder is `readonly_region`, but an insertion at its start or its
+`sdtContentLocked`), bound to data or showing its placeholder is `readonly_region` (one exception: an untracked replacement
+of exactly the placeholder text of an unlocked, unbound control fills it, `revisions/placeholder.rs`,
+[decision 0029](../decisions/0029-filling-a-placeholder-untracked.md)), but an insertion at its start or its
 end is outside it, as at a field's edge (4.2 rule 1, issue #26): it goes before or after the `w:sdt`, tracked or not, as
 beside an unlocked control. Only an insertion with both neighbours in the control's text is refused. The same edge rule
 applies to a `split` cut, and to the deleted text and the merge cuts of a redline ([decision
@@ -1932,7 +1934,7 @@ as built (the design had an `untracked.rs`; each primitive carries its untracked
 | `tree_ops.rs` | the small edits of a span tree that everything is built from | 200 |
 | `carve.rs` | splitting a run at a character, carving a range into whole runs (the original node stays the left part), the copy rule | 430 |
 | `gap.rs`, `keep.rs` | the gap rule (4.2): where new text goes, splitting a wrapper or a container; the elements a replacement's new text stays inside | 620 |
-| `insert_run.rs`, `wrap.rs`, `end_format.rs` | building the run for new text and placing it; deleting what a carve covered, by whose text it is; the run properties of text inserted after a paragraph whose mark is empty | 720 |
+| `insert_run.rs`, `wrap.rs`, `end_format.rs`, `placeholder.rs` | building the run for new text and placing it; deleting what a carve covered, by whose text it is; the run properties of text inserted after a paragraph whose mark is empty; filling a placeholder | 940 |
 | `text.rs`, `text_apply.rs`, `diff.rs`, `diff_brackets.rs` | `replace_text`: locate on one map, classify, delete, insert; the word-level difference and its cleaning (pure, shared with `compare`) | 940 |
 | `props.rs`, `props_edit.rs`, `lists.rs` | `set_props`: containers, snapshots, edit, the change element, fold and refuse; `new_list_instance` | 840 |
 | `markers.rs` | `place_markers`, `place_markers_beside`, `remove_markers`, `remove_markers_in_part` | 400 |

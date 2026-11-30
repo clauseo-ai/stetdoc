@@ -8,7 +8,7 @@
 //! changed (`text_ids.rs`).
 //!
 //! **Interface.** `Compiler::{new, replace_text, set_props, insert_block, insert_block_in, delete_block,
-//! delete_block_with_mark, split_block, merge_blocks, insert_row, insert_row_paragraphs, end_format, apply_end_format, insert_field, new_list_instance, place_markers,
+//! delete_block_with_mark, split_block, merge_blocks, insert_row, insert_row_paragraphs, end_format, apply_end_format, fill_placeholder, insert_field, new_list_instance, place_markers,
 //! place_markers_beside, remove_markers, remove_markers_in_part, parts_mut, tracked,
 //! remove_unreferenced_notes, remove_notes_of_dropped_references, finish}`, and for compare `redline_paragraph`, `mark_inserted`, `place_deleted`,
 //! `set_snapshot`, `set_container_snapshot`, `add_deleted_note`, `split_block_untracked` and `import_writer`, and `canonical::order_created` (design `compare.md`, 6.1 and 20)
@@ -94,6 +94,7 @@ mod moves;
 mod names;
 pub(crate) mod notes;
 pub(crate) mod outcome;
+mod placeholder;
 pub(crate) mod policy;
 mod props;
 mod props_edit;

@@ -1,8 +1,9 @@
 # 0029. Filling a content control that shows its placeholder: untracked first
 
 - **Date:** 2026-11-30
-- **Status:** accepted on 2026-11-30 for a release after 0.9.6. Not built yet. The tracked fill is left open until a Word
-  experiment settles its shape (below).
+- **Status:** accepted on 2026-11-30 and built for 0.9.6 (`revisions/placeholder.rs`). What Word writes when a user types into
+  a placeholder is not yet recorded; the rule below drops the `PlaceholderText` style on that expectation, and follows the
+  recording when it is made. The tracked fill is left open until a Word experiment settles its shape (below).
 
 ## Context
 
@@ -34,7 +35,7 @@ Option 1.
 - **What is written.** The placeholder's runs go, the new text goes in as runs inside the `w:sdtContent`, and
   `w:showingPlcHdr` is removed from `w:sdtPr`. The new runs drop a `PlaceholderText` character style (`w:rStyle`) that the
   placeholder runs carried and keep their other properties. That is what Word is expected to write when a user types into a
-  placeholder; the Word batch below records it before this is built, and the rule follows what it shows. The
+  placeholder; the Word recording below checks it, and the rule follows what it shows. The
   `w:placeholder/w:docPart` reference stays, so Word shows the placeholder again if the control is emptied.
 - **What stays refused.** A tracked fill, and a fill with manual markup, which would strike the placeholder text as if it
   were content, are `readonly_region`, and the message names `--no-track` as the route. Locked and data-bound controls stay

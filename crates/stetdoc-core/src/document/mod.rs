@@ -248,6 +248,8 @@ mod tests_edit_ops;
 #[cfg(test)]
 mod tests_edit_order;
 #[cfg(test)]
+mod tests_edit_placeholder;
+#[cfg(test)]
 mod tests_edit_plain;
 #[cfg(test)]
 mod tests_edit_props;

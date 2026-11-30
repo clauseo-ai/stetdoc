@@ -17,6 +17,12 @@ All notable changes to stetdoc are recorded here. The format follows
   paragraph, where a newline is a line break. See [decision 0027](docs/decisions/0027-paragraphs-in-a-new-rows-cells.md)
   (#35).
 
+- A content control that shows its placeholder can be filled: an untracked `replace` of exactly the placeholder text
+  (or of the paragraph of a block-level control that holds only it) writes the new text and clears the placeholder flag.
+  A tracked fill is still refused, now with a message that says to run it with `--no-track`, because no revision
+  records the flag; so are a partial range and a locked or bound control. See
+  [decision 0029](docs/decisions/0029-filling-a-placeholder-untracked.md) (#34).
+
 ### Changed
 
 - The text of a paragraph that `insert` puts after a paragraph whose mark has no run properties now takes the run

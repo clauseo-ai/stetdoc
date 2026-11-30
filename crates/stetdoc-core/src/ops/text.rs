@@ -144,6 +144,13 @@ pub(super) fn replace(
         (&old, &op.with, before),
         &mut done.warnings,
     );
+    // Exactly the placeholder of a content control that shows one: an untracked replacement fills it (decision 0029).
+    if let Some(effect) =
+        c.fill_placeholder(&key, found.range.clone(), &with, cx.markup.is_manual())?
+    {
+        done.effects.push(effect);
+        return Ok(done);
+    }
     let effects = manual::text(c, cx, &key, found.range, &with, &mut done.marked)?;
     if effects.iter().all(Effect::is_empty) {
         done.warnings

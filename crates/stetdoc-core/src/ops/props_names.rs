@@ -1,6 +1,8 @@
 //! The names a property container allows, for `set` and the typed operations over it: every property to set, every child
 //! of one, and every name to clear must be an element that the schema's declaration of the container (`w:pPr`, `w:rPr`,
 //! `w:tblPr`, `w:trPr`, `w:tcPr`, `w:sectPr`) names, whatever the paragraph's place in the document (design 2.5 and 8.1).
+//! The operations reference lists these names for each target, written by `cargo xtask docs` (`xtask/src/opspec.rs`) from the
+//! same pinned schema input that generates the tables read here, so the list cannot drift from the check.
 
 use super::props::invalid;
 use crate::api::error::StetError;

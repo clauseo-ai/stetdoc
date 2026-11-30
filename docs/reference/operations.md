@@ -246,12 +246,12 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes.
 
 | Field | Kind | Required | Meaning |
 |---|---|---|---|
-| `props` | properties | yes | The properties to set. In block text each line is a name, an optional value and `attribute=value` pairs, with no spaces inside a value. A property with children is JSON only. |
+| `props` | properties | yes | The properties to set, by the names [the list at the end of this reference](#the-names-set-takes) gives for the target. In block text each line is a name, an optional value and `attribute=value` pairs, with no spaces inside a value. A property with children is JSON only. |
 | `target` | choice | no | What to set it on. By default from the kind of `ref`. One of `paragraph`, `run`, `mark`, `section`, `table`, `row`, `cell`. |
 | `ref` | ref | no | The paragraph, table or row. A section is named by `section` instead. |
 | `section` | number | no | The number of the section, as `inspect sections` shows it, from 1. |
 | `cell` | number | no | The cell of a row, from 1. |
-| `clear` | list | no | The names of properties to remove, one for each entry: the name of a property of the target's container, with or without `w:`. A name that is no property of that container is refused as `invalid_payload`. Clearing a property the target does not have changes nothing. |
+| `clear` | list | no | The names of properties to remove, one for each entry: the name of a property of the target's container, with or without `w:`, as [the names `set` takes](#the-names-set-takes) lists them. A name that is no property of that container is refused as `invalid_payload`. Clearing a property the target does not have changes nothing. |
 | `find` | text | no | The text to find in the paragraph's Final text. It must match once, or `occurrence` says which match. A newline matches a line break of the paragraph. |
 | `occurrence` | number | no | Which match of `find` to use, counted from 1. |
 | `start` | number | no | The first character of the range, as an offset in the Final text. Not with `find`. |
@@ -422,3 +422,17 @@ Tracked as revisions: no. Reversible by rejecting what it wrote: no. Give exactl
 ```json
 {"op":"reject","ids":[7,8]}
 ```
+
+## The names `set` takes
+
+Each target accepts exactly the children that the pinned WordprocessingML schema declares for its container, the same table the check reads, so this list is generated from it. A name is in the `w` namespace, with or without `w:`, and so are its attributes; a name in another namespace, such as `w14`, is refused. A property whose content is text is out of scope, since `set` writes attributes and child elements only, and the list leaves those out. The names that record a revision (`ins`, `del`, the moves and every `*Change`) are refused, since only the edits that make them write them and only `accept` and `reject` remove them, and so is `rPr` in `paragraph`, which is the `mark` target. In a tracked edit, `sectPr` in `paragraph` and the header and footer references of `section` are refused too, since Word's tracked change of their container cannot hold them. `clear` takes the same names.
+
+| Target | Container | Names |
+|---|---|---|
+| `paragraph` | `w:pPr` | `adjustRightInd`, `autoSpaceDE`, `autoSpaceDN`, `bidi`, `cnfStyle`, `contextualSpacing`, `divId`, `framePr`, `ind`, `jc`, `keepLines`, `keepNext`, `kinsoku`, `mirrorIndents`, `numPr`, `outlineLvl`, `overflowPunct`, `pBdr`, `pStyle`, `pageBreakBefore`, `sectPr`, `shd`, `snapToGrid`, `spacing`, `suppressAutoHyphens`, `suppressLineNumbers`, `suppressOverlap`, `tabs`, `textAlignment`, `textDirection`, `textboxTightWrap`, `topLinePunct`, `widowControl`, `wordWrap` |
+| `run` | `w:rPr` | `b`, `bCs`, `bdr`, `caps`, `color`, `cs`, `dstrike`, `eastAsianLayout`, `effect`, `em`, `emboss`, `fitText`, `highlight`, `i`, `iCs`, `imprint`, `kern`, `lang`, `noProof`, `outline`, `position`, `rFonts`, `rStyle`, `rtl`, `shadow`, `shd`, `smallCaps`, `snapToGrid`, `spacing`, `specVanish`, `strike`, `sz`, `szCs`, `u`, `vanish`, `vertAlign`, `w`, `webHidden` |
+| `mark` | `w:rPr` | `b`, `bCs`, `bdr`, `caps`, `color`, `cs`, `dstrike`, `eastAsianLayout`, `effect`, `em`, `emboss`, `fitText`, `highlight`, `i`, `iCs`, `imprint`, `kern`, `lang`, `noProof`, `oMath`, `outline`, `position`, `rFonts`, `rStyle`, `rtl`, `shadow`, `shd`, `smallCaps`, `snapToGrid`, `spacing`, `specVanish`, `strike`, `sz`, `szCs`, `u`, `vanish`, `vertAlign`, `w`, `webHidden` |
+| `section` | `w:sectPr` | `bidi`, `cols`, `docGrid`, `endnotePr`, `footerReference`, `footnotePr`, `formProt`, `headerReference`, `lnNumType`, `noEndnote`, `paperSrc`, `pgBorders`, `pgMar`, `pgNumType`, `pgSz`, `printerSettings`, `rtlGutter`, `textDirection`, `titlePg`, `type`, `vAlign` |
+| `table` | `w:tblPr` | `bidiVisual`, `jc`, `shd`, `tblBorders`, `tblCaption`, `tblCellMar`, `tblCellSpacing`, `tblDescription`, `tblInd`, `tblLayout`, `tblLook`, `tblOverlap`, `tblStyle`, `tblW`, `tblpPr` |
+| `row` | `w:trPr` | `cantSplit`, `cnfStyle`, `divId`, `gridAfter`, `gridBefore`, `hidden`, `jc`, `tblCellSpacing`, `tblHeader`, `trHeight`, `wAfter`, `wBefore` |
+| `cell` | `w:tcPr` | `cnfStyle`, `gridSpan`, `hMerge`, `hideMark`, `noWrap`, `shd`, `tcBorders`, `tcFitText`, `tcMar`, `tcW`, `textDirection`, `vAlign`, `vMerge` |

@@ -104,7 +104,8 @@ fn clear_names(ns: &str, names: &[String]) -> Result<Vec<(String, String)>, Stet
 
 /// True for an element that records a revision, which only the compiler writes and only `accept` and `reject` remove: the text
 /// and mark insertions and deletions, the moves and their ranges, every `*PrChange`, `tblGridChange`, `numberingChange`, the cell
-/// insertions, deletions and merges, and the custom XML ranges of a revision.
+/// insertions, deletions and merges, and the custom XML ranges of a revision. `xtask/src/opspec.rs` leaves the same names out
+/// of the list of names `set` takes, so a change here is made there too.
 fn is_revision(local: &str) -> bool {
     matches!(
         local,

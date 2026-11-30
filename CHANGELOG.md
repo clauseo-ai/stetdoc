@@ -12,6 +12,14 @@ All notable changes to stetdoc are recorded here. The format follows
 - Removing the last hyperlink that used a relationship removed the relationship even when its `TargetMode` was
   `Internal` or left out, which names a part of the package. Only an `External` relationship that nothing else uses is
   removed now, on an accepted deletion and on an untracked one alike (#42).
+- A `format`, `paragraph` or `set` that left the package byte-identical, because the value was already set or the
+  property already absent, reported `changed: true` and "its revisions were resolved by a later operation". It now reports
+  `changed: false` with the `no_change` warning, and the head line says that none changed the document, as an identity
+  `replace` does. A ranged `format` whose runs already read that way no longer cuts them into runs (#31).
+- A `clear` entry that names no property of the target, such as a misspelt name or a run property like `b` in a
+  `paragraph`, was ignored. It is now refused as `invalid_payload`, and the message names the entry. The operations
+  reference lists the names `clear` takes: the friendly field names, such as `bold`, and the element names, such as `b`
+  (#31).
 
 ## [0.9.5] - 2026-11-30
 

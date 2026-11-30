@@ -1,6 +1,6 @@
-//! The names a property container allows, for `set` and the typed operations over it: every property to set, and every child
-//! of one, must be an element that the schema's declaration of the container (`w:pPr`, `w:rPr`, `w:tblPr`, `w:trPr`, `w:tcPr`,
-//! `w:sectPr`) names, whatever the paragraph's place in the document (design 2.5 and 8.1).
+//! The names a property container allows, for `set` and the typed operations over it: every property to set, every child
+//! of one, and every name to clear must be an element that the schema's declaration of the container (`w:pPr`, `w:rPr`,
+//! `w:tblPr`, `w:trPr`, `w:tcPr`, `w:sectPr`) names, whatever the paragraph's place in the document (design 2.5 and 8.1).
 
 use super::props::invalid;
 use crate::api::error::StetError;
@@ -49,5 +49,17 @@ pub(super) fn allowed(target: &PropTarget, edit: &PropEdit) -> Result<(), StetEr
         }
     }
     let parent = container(target).last().copied().unwrap_or_default();
-    edit.set.iter().try_for_each(|e| check(ctx, parent, e))
+    edit.set.iter().try_for_each(|e| check(ctx, parent, e))?;
+    // A `clear` entry that names no property of the container is a mistake to say, not a removal of nothing (issue #31).
+    match edit
+        .clear
+        .iter()
+        .find(|(_, local)| !ctx.allows_child((W, local.as_str())))
+    {
+        Some((_, local)) => Err(invalid(format!(
+            "`clear` names `{local}`, which is not a property of w:{parent}."
+        ))
+        .with_next("Name a property the target has, as the operations reference lists the names `clear` takes.")),
+        None => Ok(()),
+    }
 }

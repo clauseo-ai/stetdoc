@@ -55,8 +55,14 @@ impl Compiler<'_, '_> {
         target: &PropTarget,
         edit: &PropEdit,
     ) -> Result<Effect, StetError> {
+        let before = super::props_edit::signature(self.tx(), target)?;
         self.begin();
         match self.set_props_inner(target, edit) {
+            // A call that leaves its container's XML as it was wrote nothing, whatever it touched (issue #31).
+            Ok(()) if super::props_edit::signature(self.tx(), target)? == before => {
+                self.end();
+                Ok(Effect::default())
+            }
             Ok(()) => Ok(self.end()),
             Err(e) => {
                 self.fx = Effect::default();
@@ -257,6 +263,27 @@ impl Compiler<'_, '_> {
         self.check_whole_items(&p, loc.items.clone())?;
         self.refuse_foreign_run_changes(&p, loc.items.clone())?;
         self.refuse_foreign_items(&p, loc.items.clone())?;
+        // A range whose runs already read as the edit asks is left alone, so the runs are not cut for nothing (issue #31).
+        let as_is = {
+            let tree = self.tree_ro(&p.part)?;
+            loc.items.clone().all(|i| {
+                p.map
+                    .items()
+                    .get(i)
+                    .and_then(|it| it.run)
+                    .is_none_or(|run| {
+                        let rpr = tree
+                            .node_ref(run)
+                            .child_elements()
+                            .find(|c| is_w(c, "rPr"))
+                            .map(|c| c.id());
+                        super::props_edit::leaves_as_is(tree, rpr, edit)
+                    })
+            })
+        };
+        if as_is {
+            return Ok(());
+        }
         let carved = self.carve(&p, &loc)?;
         for (unit, _) in carved.units {
             let (is_run, direct) = {

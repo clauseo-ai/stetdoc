@@ -191,6 +191,8 @@ pub(super) fn apply(
     guard(target, edit, c.tracked(), what)?;
     let effect = c.set_props(target, edit)?;
     let mut done = Done::naming(&[named]);
+    // A call that left its container's XML as it was has an empty effect (`revisions/props.rs`): the package stays
+    // byte-identical, and the operation says so as an identity `replace` does (issue #31).
     if effect.is_empty() {
         done.warnings.push(warning(
             WarningCode::NoChange,
@@ -198,6 +200,7 @@ pub(super) fn apply(
             Some(named),
             format!("{what} changed nothing: the properties already read that way."),
         ));
+        return Ok(done);
     }
     done.effects.push(effect);
     Ok(done)

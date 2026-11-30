@@ -229,7 +229,7 @@ op_specs! {
             ("size", Text, false, "The font size with a unit, such as `12pt`.", &[]),
             ("font", Text, false, "The font name.", &[]),
             ("char_style", Text, false, "The id or name of a character style.", &[]),
-            ("clear", List, false, "The names of formatting to remove, one for each entry.", &[]),
+            ("clear", List, false, "The names of formatting to remove, one for each entry. A name is a field of this operation (`bold`, `italic`, `underline`, `strike`, `color`, `highlight`, `size`, `font`, `char_style`), which clears the elements that field writes (`bold` clears `b` and `bCs`, `italic` clears `i` and `iCs`, `size` clears `sz` and `szCs`), or the name of a property of `w:rPr`, such as `b`, `u` or `vertAlign`, with or without `w:`. A name that is no property of a run is refused as `invalid_payload`. Clearing a property the runs do not have changes nothing.", &[]),
             ("find", Text, false, "The text to find in the paragraph's Final text. It must match once, or `occurrence` says which match. A newline matches a line break of the paragraph.", &[]),
             ("occurrence", Number, false, "Which match of `find` to use, counted from 1.", &[]),
             ("start", Number, false, "The first character of the range, as an offset in the Final text. Not with `find`.", &[]),
@@ -256,7 +256,7 @@ op_specs! {
             ("keep_next", Bool, false, "Keep with the next paragraph.", &[]),
             ("keep_lines", Bool, false, "Keep the lines together.", &[]),
             ("page_break_before", Bool, false, "Start a new page before the paragraph.", &[]),
-            ("clear", List, false, "The names of properties to remove, one for each entry.", &[]),
+            ("clear", List, false, "The names of properties to remove, one for each entry. A name is a field of this operation or the name of a property of `w:pPr`, such as `jc`, `ind` or `outlineLvl`, with or without `w:`. `align` clears `jc`; `indent` and every indent field clear the whole `ind`; `spacing` and every spacing field clear the whole `spacing`; `keep_next`, `keep_lines` and `page_break_before` clear `keepNext`, `keepLines` and `pageBreakBefore`. A name that is no property of a paragraph is refused as `invalid_payload`, and so is a run property such as `b`: the paragraph mark's run properties are cleared with `set` and `target: mark`. Clearing a property the paragraph does not have changes nothing.", &[]),
         ],
     }
     Style {
@@ -298,7 +298,7 @@ op_specs! {
             ("ref", Ref, false, "The paragraph, table or row. A section is named by `section` instead.", &[]),
             ("section", Number, false, "The number of the section, as `inspect sections` shows it, from 1.", &[]),
             ("cell", Number, false, "The cell of a row, from 1.", &[]),
-            ("clear", List, false, "The names of properties to remove, one for each entry.", &[]),
+            ("clear", List, false, "The names of properties to remove, one for each entry: the name of a property of the target's container, with or without `w:`. A name that is no property of that container is refused as `invalid_payload`. Clearing a property the target does not have changes nothing.", &[]),
             ("find", Text, false, "The text to find in the paragraph's Final text. It must match once, or `occurrence` says which match. A newline matches a line break of the paragraph.", &[]),
             ("occurrence", Number, false, "Which match of `find` to use, counted from 1.", &[]),
             ("start", Number, false, "The first character of the range, as an offset in the Final text. Not with `find`.", &[]),

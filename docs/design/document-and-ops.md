@@ -225,6 +225,11 @@ Notes on the table:
   The mark's `w:rPr` is the `mark` target's, never part of a paragraph's set. **In a tracked edit**, a property that the container's
   `*PrChange` snapshot cannot hold is `invalid_payload`: a section break (`w:sectPr` in a `w:pPr`) is added only by an untracked edit in 1.0,
   and a section's `headerReference` and `footerReference` change only untracked. The conformance suite holds a list of such forgeries.
+  **A `clear` entry must name a property of the container** (for the typed operations, a field name or an element name): one
+  that names no property of it, such as a misspelt name or a run property in a `paragraph`'s `clear`, is `invalid_payload`
+  and names the entry. A property operation whose call leaves its container's XML as it was, a value already set or a
+  property already absent, reports `changed: false` with a `no_change` warning, and a ranged `format` whose runs already read
+  that way is not cut into runs.
 - **`format`, `paragraph` and `style` are typed sugar over `set`.** They exist because agents ask for them by name and the
   skill teaches them, and each compiles to the same `set_props`. A table in `ops/props.rs` says which elements each typed field
   writes. It follows what Word's own interface writes and is checked against the 76 scenario documents of the `revisions` census.
@@ -695,7 +700,7 @@ that `reconcile` removed are listed with the comment they belonged to.
 
 | Part | From | Notes |
 |---|---|---|
-| `operations[i]` | `Applied::ops[i]` and its effects | `changed` is false when the effects are empty: `replace` with the same text, `resolve` of a resolved thread. A no-op has a `no_change` warning |
+| `operations[i]` | `Applied::ops[i]` and its effects | `changed` is false when the effects are empty: `replace` with the same text, `resolve` of a resolved thread, a `format`, `paragraph` or `set` that leaves its container's XML as it was. A no-op has a `no_change` warning |
 | `revisions`, `operations[i].revisions` | `revisions::changes(story, tree, Some(range))` over the touched and new blocks of the next state, one call for each cluster of neighbouring entries, kept to changes with an id that `Outcome::created` lists | `revisions` 6.1: a window is extended to whole changes. An id is attributed to the first operation whose `Effect::minted` holds it. An insertion that coalesced into the revision of an earlier operation is listed there, and its own operation lists none |
 | `Receipt.revisions` | the same, grouped by author | by construction one author, the stamp's. `AuthorRevisions::group` also groups the list of `Document::revisions`, for `check` of a file with nothing pending |
 | removals the agent must know | `Effect::removed_own`, `folded`, `swallowed` | the structured `OpResult.removed_own`, `folded` and `swallowed`, and the warnings `own_text_removed`, `property_change_folded`, `revision_removed_with_text`, so an operation that took an earlier change of the agent's away says so (`revisions` H2) |

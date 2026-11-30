@@ -162,7 +162,7 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes.
 | `size` | text | no | The font size with a unit, such as `12pt`. |
 | `font` | text | no | The font name. |
 | `char_style` | text | no | The id or name of a character style. |
-| `clear` | list | no | The names of formatting to remove, one for each entry. |
+| `clear` | list | no | The names of formatting to remove, one for each entry. A name is a field of this operation (`bold`, `italic`, `underline`, `strike`, `color`, `highlight`, `size`, `font`, `char_style`), which clears the elements that field writes (`bold` clears `b` and `bCs`, `italic` clears `i` and `iCs`, `size` clears `sz` and `szCs`), or the name of a property of `w:rPr`, such as `b`, `u` or `vertAlign`, with or without `w:`. A name that is no property of a run is refused as `invalid_payload`. Clearing a property the runs do not have changes nothing. |
 | `find` | text | no | The text to find in the paragraph's Final text. It must match once, or `occurrence` says which match. A newline matches a line break of the paragraph. |
 | `occurrence` | number | no | Which match of `find` to use, counted from 1. |
 | `start` | number | no | The first character of the range, as an offset in the Final text. Not with `find`. |
@@ -192,7 +192,7 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes.
 | `keep_next` | bool | no | Keep with the next paragraph. |
 | `keep_lines` | bool | no | Keep the lines together. |
 | `page_break_before` | bool | no | Start a new page before the paragraph. |
-| `clear` | list | no | The names of properties to remove, one for each entry. |
+| `clear` | list | no | The names of properties to remove, one for each entry. A name is a field of this operation or the name of a property of `w:pPr`, such as `jc`, `ind` or `outlineLvl`, with or without `w:`. `align` clears `jc`; `indent` and every indent field clear the whole `ind`; `spacing` and every spacing field clear the whole `spacing`; `keep_next`, `keep_lines` and `page_break_before` clear `keepNext`, `keepLines` and `pageBreakBefore`. A name that is no property of a paragraph is refused as `invalid_payload`, and so is a run property such as `b`: the paragraph mark's run properties are cleared with `set` and `target: mark`. Clearing a property the paragraph does not have changes nothing. |
 
 ```json
 {"op":"paragraph","ref":"p42","align":"center","space_after":"6pt"}
@@ -243,7 +243,7 @@ Tracked as revisions: yes. Reversible by rejecting what it wrote: yes.
 | `ref` | ref | no | The paragraph, table or row. A section is named by `section` instead. |
 | `section` | number | no | The number of the section, as `inspect sections` shows it, from 1. |
 | `cell` | number | no | The cell of a row, from 1. |
-| `clear` | list | no | The names of properties to remove, one for each entry. |
+| `clear` | list | no | The names of properties to remove, one for each entry: the name of a property of the target's container, with or without `w:`. A name that is no property of that container is refused as `invalid_payload`. Clearing a property the target does not have changes nothing. |
 | `find` | text | no | The text to find in the paragraph's Final text. It must match once, or `occurrence` says which match. A newline matches a line break of the paragraph. |
 | `occurrence` | number | no | Which match of `find` to use, counted from 1. |
 | `start` | number | no | The first character of the range, as an offset in the Final text. Not with `find`. |

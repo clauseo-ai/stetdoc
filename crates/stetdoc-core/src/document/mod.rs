@@ -238,6 +238,8 @@ mod tests_edit_manual;
 #[cfg(test)]
 mod tests_edit_merged_rows;
 #[cfg(test)]
+mod tests_edit_no_change;
+#[cfg(test)]
 mod tests_edit_ops;
 #[cfg(test)]
 mod tests_edit_order;

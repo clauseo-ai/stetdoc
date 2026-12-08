@@ -4,7 +4,7 @@
 use crate::cli::Cli;
 use clap::CommandFactory;
 use std::fmt::Write;
-use stetdoc_core::{Batch, Capabilities, Limits, OpInfo};
+use stetdoc_core::{Batch, Capabilities, FieldInfo, Limits, OpInfo};
 
 /// The skill's parts, in the order `--full` prints them.
 pub const NAMES: [&str; 3] = ["core", "operations", "errors"];
@@ -135,8 +135,56 @@ fn ops_summary(caps: &Capabilities) -> String {
     out
 }
 
+/// An optional field with the same name, kind and meaning in at least this many operations is described once, under
+/// Shared fields, so that the reference stays within one tool output as operations are added.
+const SHARED_AT: usize = 3;
+
+/// A field as the reference prints it: its name, its kind and its meaning.
+type Row = (String, String, String);
+
+fn row(field: &FieldInfo) -> Row {
+    let mut doc = field.doc.replace('|', "\\|").replace('\n', " ");
+    if !field.choices.is_empty() {
+        doc.push_str(&format!(" One of: {}.", field.choices.join(", ")));
+    }
+    (field.name.clone(), field.kind.clone(), doc)
+}
+
+/// The optional fields that read the same in at least `SHARED_AT` operations, in the order they first appear.
+fn shared_fields(caps: &Capabilities) -> Vec<Row> {
+    let mut counts: Vec<(Row, usize)> = Vec::new();
+    for field in caps
+        .ops
+        .iter()
+        .flat_map(|op| &op.fields)
+        .filter(|f| !f.required)
+    {
+        let key = row(field);
+        match counts.iter_mut().find(|(seen, _)| *seen == key) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((key, 1)),
+        }
+    }
+    counts
+        .into_iter()
+        .filter(|(_, n)| *n >= SHARED_AT)
+        .map(|(key, _)| key)
+        .collect()
+}
+
 fn ops_reference(caps: &Capabilities) -> String {
+    let shared = shared_fields(caps);
     let mut out = String::new();
+    if !shared.is_empty() {
+        out.push_str(
+            "## Shared fields\n\nThese optional fields mean the same in every operation that lists them as shared.\n\n\
+             | Field | Kind | Meaning |\n|---|---|---|\n",
+        );
+        for (name, kind, doc) in &shared {
+            let _ = writeln!(out, "| `{name}` | {kind} | {doc} |");
+        }
+        out.push('\n');
+    }
     for op in &caps.ops {
         let _ = writeln!(out, "## `{}`\n\n{}\n", op.name, op.summary);
         let tracked = if op.trackable {
@@ -149,17 +197,19 @@ fn ops_reference(caps: &Capabilities) -> String {
             let _ = writeln!(out, "Give exactly one of: {}.\n", op.one_of.join(", "));
         }
         out.push_str("| Field | Kind | Required | Meaning |\n|---|---|---|---|\n");
+        let mut also = Vec::new();
         for field in &op.fields {
-            let required = if field.required { "yes" } else { "" };
-            let mut doc = field.doc.replace('|', "\\|").replace('\n', " ");
-            if !field.choices.is_empty() {
-                doc.push_str(&format!(" One of: {}.", field.choices.join(", ")));
+            let line = row(field);
+            if !field.required && shared.contains(&line) {
+                also.push(format!("`{}`", field.name));
+                continue;
             }
-            let _ = writeln!(
-                out,
-                "| `{}` | {} | {required} | {doc} |",
-                field.name, field.kind
-            );
+            let required = if field.required { "yes" } else { "" };
+            let (name, kind, doc) = line;
+            let _ = writeln!(out, "| `{name}` | {kind} | {required} | {doc} |");
+        }
+        if !also.is_empty() {
+            let _ = writeln!(out, "\nShared fields: {}.", also.join(", "));
         }
         let _ = writeln!(out, "\n```\n{}```\n", example(op));
     }

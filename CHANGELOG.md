@@ -5,6 +5,14 @@ All notable changes to stetdoc are recorded here. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html) from 1.0.0. Releases before
 1.0.0 may change the interface between minor versions.
 
+## [Unreleased]
+
+### Changed
+
+- `stetdoc skills get operations` describes an optional field that reads the same in three or more operations (`find`,
+  `occurrence`, `start`, `end`) once, under Shared fields, and each operation names the shared fields it takes. The part
+  was 12 bytes under its 24,000-byte limit, and this keeps it within one tool output as operations are added.
+
 ## [0.9.6] - 2026-11-30
 
 ### Added

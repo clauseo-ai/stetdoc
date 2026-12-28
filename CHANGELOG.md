@@ -5,6 +5,14 @@ All notable changes to stetdoc are recorded here. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html) from 1.0.0. Releases before
 1.0.0 may change the interface between minor versions.
 
+## [Unreleased]
+
+### Security
+
+- Dependencies are up to date, including serde_json 1.0.157, which fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and
+  RUSTSEC-2026-0659. Thanks to rohankgeorge, who reported and fixed these in
+  [#54](https://github.com/clauseo-ai/stetdoc/pull/54).
+
 ## [0.9.6] - 2026-11-30
 
 ### Added

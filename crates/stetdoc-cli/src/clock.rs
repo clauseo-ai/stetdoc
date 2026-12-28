@@ -24,7 +24,7 @@ pub fn now_local() -> (String, Option<String>) {
         }
     };
     let date = Timestamp::now()
-        .to_zoned(zone)
+        .to_zoned_datetime(zone)
         .strftime("%Y-%m-%dT%H:%M:%S")
         .to_string();
     (date, warning)
